@@ -19,7 +19,7 @@
 
 > **Want both apps?** NerdyTeK Music and NerdyTeK GoXLR come together in one download: [NerdyTeK Apps](https://github.com/NerdyTeK/NerdyTeK-Apps/releases/latest). Each works alone, and they link when both are running.
 
-- **A small bar:** four fader tiles (name, a bar in the fader's own colour, its level) and a mic button. Scroll the mouse wheel on a fader to change it, click it to mute. It floats on top of games that run in Borderless or Windowed Fullscreen and never takes the keyboard away from the game.
+- **A small bar:** four fader tiles (name, a bar in the fader's own color, its level) and a mic button. Scroll the mouse wheel on a fader to change it, click it to mute. It floats on top of games that run in Borderless or Windowed Fullscreen and never takes the keyboard away from the game.
 - **A big window, one click away:**
   - **Mixer:** the four faders, the cough button and every channel's volume. A gear on each fader changes what it controls, what its mute button mutes and the name on its screen.
   - **Routing:** who hears what.
@@ -29,7 +29,7 @@
   - **Sampler:** the pads in banks A, B and C and how each one plays.
   - **Scenes:** save your whole mix under a name and bring it back with one click.
   - **Windows:** every program's own volume and mute, live level bars for each program and device, and a list of your playback and recording devices with which one is the default.
-- **Looks:** 26 of them, including one that follows [NerdyTeK Music](https://github.com/NerdyTeK/NerdyTeK-Music), one whose colour slowly flows, and one that takes the colour of your GoXLR's lights. The edge of the window turns red while your mic is muted.
+- **Looks:** 26 of them, including one that follows [NerdyTeK Music](https://github.com/NerdyTeK/NerdyTeK-Music), one whose color slowly flows, and one that takes the color of your GoXLR's lights. The edge of the window turns red while your mic is muted.
 - **Pairs with NerdyTeK Music:** run both and the small mixer bar sits right under the Music bar and moves with it, so the two look like one tool. Each app works fine alone.
 - **Help built in:** the **?** button shows what every button and icon does.
 
@@ -71,7 +71,7 @@ Open **Settings > Report a problem**. It builds one block of text: the app versi
 
 If the app won't open at all, the log is at `%APPDATA%\NerdyTeK\goxlr.log`.
 
-## Licence
+## License
 
 © 2026 TeK (NerdyTeK). All rights reserved. Free to download, use and share as the original zip; not to be sold, or republished as someone else's, without permission. See [LICENSE.txt](LICENSE.txt).
 

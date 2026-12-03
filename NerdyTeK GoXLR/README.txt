@@ -49,8 +49,8 @@ GOING LIVE
 THE SMALL BAR
   Grip (three lines)   Drag it, or any empty spot, to move the bar. Double-click the bar: the big window.
   Dot                  Green = Live. Orange = Preview.
-  Fader tiles          Name, a bar in the fader's own colour, its level, and a small speaker button.
-                       Drag the colour bar to set the fader, or scroll the mouse wheel on the tile
+  Fader tiles          Name, a bar in the fader's own color, its level, and a small speaker button.
+                       Drag the color bar to set the fader, or scroll the mouse wheel on the tile
                        (2% a notch, 5% when you spin it fast). The speaker button mutes or unmutes.
   Mic icon             Plain = your mic is on. Red and crossed out = muted. Click to switch.
   Link icon            Only there while NerdyTeK Music is running. Click to unlink this bar from the
@@ -72,7 +72,7 @@ THE BIG WINDOW
              opened" is always there.
   Windows    Every program's own volume and mute, a green bar showing how loud each program and device is
              right now, and your playback and recording devices with which one is the default.
-  Settings   Looks, colours that react, Live control, linking with NerdyTeK Music, help and reports.
+  Settings   Looks, colors that react, Live control, linking with NerdyTeK Music, help and reports.
 
   "Save to profile" (top of the Mixer): changes work straight away, but they are only kept for next time
   when you press this.
@@ -81,10 +81,10 @@ THE BIG WINDOW
 
 
 LOOKS
-  "Same as NerdyTeK Music" follows whatever look and colour NerdyTeK Music is set to. Then the eight
-  NerdyTeK looks, nine louder ones, Rainbow (the colour slowly flows), My GoXLR (takes the colour of your
+  "Same as NerdyTeK Music" follows whatever look and color NerdyTeK Music is set to. Then the eight
+  NerdyTeK looks, nine louder ones, Rainbow (the color slowly flows), My GoXLR (takes the color of your
   GoXLR's lights), and six soft glass looks.
-  Colours that react: the edge turns red while your mic is muted, and the colour follows the fader you
+  Colors that react: the edge turns red while your mic is muted, and the color follows the fader you
   are moving. Both are on-screen only and can be switched off.
 
 

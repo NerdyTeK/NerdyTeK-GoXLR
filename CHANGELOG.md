@@ -8,7 +8,7 @@
 
 ## 2026-12-03: NerdyTeK GoXLR 0.8.5
 
-- **Small bar sliders:** the colour bar on each fader tile is now a slider. Drag it to set the fader.
+- **Small bar sliders:** the color bar on each fader tile is now a slider. Drag it to set the fader.
 - **Mute button on every tile:** a small speaker button next to the percent mutes or unmutes that fader.
 - **Smoother scrolling:** the mouse wheel moves a fader 2% a notch, 5% when you spin it fast, and lands on whole numbers.
 - **Link button:** while NerdyTeK Music is running, a link button on the small bar unlinks it from the Music bar or links it again. Dragging the bar away also unlinks it, so nobody is forced to keep the two together.
