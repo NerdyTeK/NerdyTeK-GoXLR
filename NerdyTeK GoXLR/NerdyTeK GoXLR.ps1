@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.5'
+$Version = '0.8.7'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -56,6 +56,14 @@ public static class NtGxWin {
     public static void NoActivate(IntPtr h) {
         int ex = GetWindowLong(h, -20);
         SetWindowLong(h, -20, ex | 0x80 | 0x08000000);
+    }
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    // (0.8.6) is this window still "always on top"? If Windows took that away, or force is set, put it back on top
+    // (without moving it, resizing it or taking the keyboard). Returns true when it had been lost.
+    public static bool KeepOnTop(IntPtr h, bool force) {
+        bool lost = (GetWindowLong(h, -20) & 0x8) == 0;
+        if (lost || force) SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        return lost;
     }
 }
 
@@ -2758,14 +2766,21 @@ function Music-Alive {
     return $script:MusicAlive
 }
 function Sync-Link {
-    if (((Get-Date) - $script:LinkAt).TotalMilliseconds -lt 200) { return }
+    # while the Music bar is being dragged this runs on every beat of the fast link timer, so the bars move together;
+    # the rest of the time it looks about eight times a second
+    $hot = ((Get-Date) -lt $script:LinkHotUntil)
+    if (-not $hot -and ((Get-Date) - $script:LinkAt).TotalMilliseconds -lt 120) { return }
     $script:LinkAt = Get-Date
-    Paint-LinkBtn
+    if (-not $hot) { Paint-LinkBtn }
     $was = $script:Linked; $script:Linked = $false
     if (-not $Cfg.link -or -not $script:Mini -or -not $script:Mini.IsVisible) { return }
     if (-not (Music-Alive) -or -not (Test-Path $MusicBarPath)) { return }
     $st = [IO.File]::GetLastWriteTimeUtc($MusicBarPath)
-    if ($st -ne $script:LinkStamp) { $script:LinkStamp = $st; try { $script:LinkRect = Get-Content -Path $MusicBarPath -Raw | ConvertFrom-Json } catch { return } }
+    if ($st -ne $script:LinkStamp) {
+        $script:LinkHotUntil = (Get-Date).AddMilliseconds(900)         # it is moving: follow closely for a moment
+        # (caught mid-write? then try again on the next beat instead of keeping the old place)
+        try { $script:LinkRect = [IO.File]::ReadAllText($MusicBarPath) | ConvertFrom-Json; $script:LinkStamp = $st } catch { return }
+    }
     $r = $script:LinkRect
     if (-not $r -or -not $r.visible -or [double]$r.w -lt 50) { return }
     $mw = $script:Mini.ActualWidth; $mh = $script:Mini.ActualHeight
@@ -2778,9 +2793,25 @@ function Sync-Link {
     $x = [Math]::Max($left + 4, [Math]::Min($right - $mw - 4, $x))
     $script:Linked = $true
     if ([Math]::Abs($script:Mini.Left - $x) -gt 0.5 -or [Math]::Abs($script:Mini.Top - $y) -gt 0.5) {
+        $far = ([Math]::Abs($script:Mini.Left - $x) + [Math]::Abs($script:Mini.Top - $y)) -gt 300
         $script:LinkMoving = $true
         try { $script:Mini.Left = $x; $script:Mini.Top = $y } finally { $script:LinkMoving = $false }
+        # (0.8.6) a big jump (the Music bar went to another screen): make sure this bar is still on top there
+        if ($far) { Keep-MiniOnTop $true; Log "small bar followed the Music bar to $([int]$x), $([int]$y)" }
     }
+}
+# (0.8.6) about once a second: if Windows has taken "always on
+# top" away from the small bar, put it back. Nothing is activated, moved or resized.
+$script:TopAt = [DateTime]::MinValue; $script:MiniHwnd = [IntPtr]::Zero
+function Keep-MiniOnTop([bool]$force = $false) {
+    if (-not $script:Mini -or -not $script:Mini.IsVisible) { return }
+    if (-not $force -and ((Get-Date) - $script:TopAt).TotalMilliseconds -lt 1000) { return }
+    $script:TopAt = Get-Date
+    try {
+        if ($script:MiniHwnd -eq [IntPtr]::Zero) { $script:MiniHwnd = (New-Object Windows.Interop.WindowInteropHelper $script:Mini).Handle }
+        if ($script:MiniHwnd -eq [IntPtr]::Zero) { return }
+        if ([NtGxWin]::KeepOnTop($script:MiniHwnd, $force)) { Log "small bar had lost 'always on top' at $([int]$script:Mini.Left), $([int]$script:Mini.Top): put back" }
+    } catch { }
 }
 
 # --- Windows page (0.7) ----------------------------------------------------------------------------------
@@ -3463,6 +3494,7 @@ $Tick.Add_Tick({
         try { Sync-Windows } catch { Log "windows sync: $_" }
         try { Sync-Levels } catch { }
         try { Sync-Link } catch { }
+        try { Keep-MiniOnTop } catch { }
         if (((Get-Date) - $script:MusicAt).TotalSeconds -ge 3) { $script:MusicAt = Get-Date; try { Sync-MusicLook } catch { Log "music look: $_" } }
         # send slider moves at most every 80 ms
         if ($script:PendingVol.Count -gt 0) {
@@ -3490,6 +3522,12 @@ $Tick.Add_Tick({
     } catch { Log "tick: $_" }
 })
 
+# the fast link timer: only does real work while the Music bar is moving (Sync-Link returns at once otherwise)
+$script:LinkHotUntil = [DateTime]::MinValue
+$LinkTick = New-Object Windows.Threading.DispatcherTimer
+$LinkTick.Interval = [TimeSpan]::FromMilliseconds(16)
+$LinkTick.Add_Tick({ try { Sync-Link } catch { } })
+
 # --- go ------------------------------------------------------------------------------------------------
 try {
     Apply-Theme
@@ -3505,7 +3543,7 @@ try {
     $el["Nav$start"].IsChecked = $true; Show-Page $start
     Say $(if ($script:S.problem) { "Preview: $($script:S.problem)" } elseif ($Cfg.live) { 'Live is on. Looking for GoXLR Utility...' } else { "Preview: showing your saved $($script:S.profile) profile. Sliders here only move on screen: nothing changes your GoXLR until you switch to Live in Settings." })
     Start-Net
-    $Tick.Start()
+    $Tick.Start(); $LinkTick.Start()
     $app = New-Object Windows.Application
     $app.ShutdownMode = 'OnExplicitShutdown'
     # a mistake in one button must never close the app: log it and carry on
@@ -3521,7 +3559,7 @@ try {
     Log "crashed: $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"
     [Windows.MessageBox]::Show("NerdyTeK GoXLR hit a problem and closed:`n`n$($_.Exception.Message)`n`nYour GoXLR is not affected. The details are in $LogPath", 'NerdyTeK GoXLR') | Out-Null
 } finally {
-    try { $Tick.Stop() } catch { }
+    try { $Tick.Stop(); $LinkTick.Stop() } catch { }
     $Net.stop = $true
     try { if ($script:Mini) { $script:Mini.Close() } } catch { }
     try { if ($script:Hot) { $script:Hot.Dispose() } } catch { }

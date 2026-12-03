@@ -1,5 +1,11 @@
 # What's new
 
+## 2026-12-03: NerdyTeK GoXLR 0.8.7
+
+- **Stays on top everywhere:** when the small bar follows the NerdyTeK Music bar to another screen or over another window, it now puts itself back on top. Before, it could end up hidden behind a browser.
+- **Moves with the Music bar:** while you drag the Music bar, the linked small bar follows it closely instead of trailing behind. (Needs NerdyTeK Music 1.9.2 for the full effect.)
+- Fixed: the bar could keep an old place if it read the Music bar's position at the exact moment it was being saved.
+
 ## 2026-12-03: NerdyTeK GoXLR 0.8.5
 
 - **Small bar sliders:** the colour bar on each fader tile is now a slider. Drag it to set the fader.
