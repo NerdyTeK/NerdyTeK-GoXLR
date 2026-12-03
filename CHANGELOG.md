@@ -1,5 +1,14 @@
 # What's new
 
+## 2026-12-03: NerdyTeK GoXLR 0.8.5
+
+- **Small bar sliders:** the colour bar on each fader tile is now a slider. Drag it to set the fader.
+- **Mute button on every tile:** a small speaker button next to the percent mutes or unmutes that fader.
+- **Smoother scrolling:** the mouse wheel moves a fader 2% a notch, 5% when you spin it fast, and lands on whole numbers.
+- **Link button:** while NerdyTeK Music is running, a link button on the small bar unlinks it from the Music bar or links it again. Dragging the bar away also unlinks it, so nobody is forced to keep the two together.
+- **"Small" does what it says:** it puts the big window away and shows the small bar.
+- Fixed: the two animation sliders on the Lights page could go past what the GoXLR accepts.
+
 ## 2026-12-03: NerdyTeK GoXLR 0.8.3
 
 - The small bar now fades like the NerdyTeK Music bar: see-through until your mouse is on it. If Music is installed it uses the same amount of fade. Settings has a switch for it.

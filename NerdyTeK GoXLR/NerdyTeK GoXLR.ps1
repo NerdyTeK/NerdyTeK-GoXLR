@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.3'
+$Version = '0.8.5'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -2341,8 +2341,8 @@ function Build-Lights {
     Add $sp (New-ColourRow 'light.global' 'Main colour' 'The GoXLR''s main colour.') | Out-Null
     Add $sp (New-ColourRow 'light.simple.Accent' 'GoXLR logo' 'The light behind the GoXLR logo.') | Out-Null
     Add $sp (New-Choice 'light.anim.mode' 'Animation' $AnimModes 'Moving light effects. Needs recent GoXLR firmware.') | Out-Null
-    Add $sp (New-SliderRow 'light.anim.mod1' 'Animation setting 1' 0 255 '' 'Changes the animation (speed or spread, depending on the animation).') | Out-Null
-    Add $sp (New-SliderRow 'light.anim.mod2' 'Animation setting 2' 0 255 '' 'Changes the animation (speed or spread, depending on the animation).') | Out-Null
+    Add $sp (New-SliderRow 'light.anim.mod1' 'Animation setting 1' 0 100 '' 'Changes the animation (speed or spread, depending on the animation).') | Out-Null
+    Add $sp (New-SliderRow 'light.anim.mod2' 'Animation setting 2' 0 100 '' 'Changes the animation. Some animations do not use this one; then it does nothing.') | Out-Null
     Add $sp (New-Choice 'light.anim.dir' 'Waterfall' $AnimDirs 'Which way the colours flow down the faders.') | Out-Null
     Add $wrap $c | Out-Null
     foreach ($l in $Letters) {
@@ -2760,6 +2760,7 @@ function Music-Alive {
 function Sync-Link {
     if (((Get-Date) - $script:LinkAt).TotalMilliseconds -lt 200) { return }
     $script:LinkAt = Get-Date
+    Paint-LinkBtn
     $was = $script:Linked; $script:Linked = $false
     if (-not $Cfg.link -or -not $script:Mini -or -not $script:Mini.IsVisible) { return }
     if (-not (Music-Alive) -or -not (Test-Path $MusicBarPath)) { return }
@@ -3026,7 +3027,8 @@ function Build-Settings {
     $x.Add_Click({ param($s, $e) $Cfg.startup = [bool]$s.IsChecked; Save-Cfg; Set-Startup $Cfg.startup })
     Add $sp $x | Out-Null
     $x = New-Switch 'Link with NerdyTeK Music (the small bar sits right under the Music bar and moves with it)' 'Only does anything while NerdyTeK Music is running. Each app still works on its own.'; $x.IsChecked = [bool]$Cfg.link
-    $x.Add_Click({ param($s, $e) $Cfg.link = [bool]$s.IsChecked; Save-Cfg })
+    $script:LinkSwitch = $x
+    $x.Add_Click({ param($s, $e) Set-Link ([bool]$s.IsChecked) })
     Add $sp $x | Out-Null
     $x = New-Switch 'Open small (the little panel first, the full window when I ask)' 'On: starting NerdyTeK GoXLR shows the small panel. Its arrow button opens this full window.'; $x.IsChecked = [bool]$Cfg.startSmall
     $x.Add_Click({ param($s, $e) $Cfg.startSmall = [bool]$s.IsChecked; Save-Cfg })
@@ -3164,8 +3166,13 @@ $script:Mini = $null
 $script:MiniUI = @()
 function Mini-Wheel($sender, $e) {
     $i = [int]$sender.Tag; $f = $script:S.faders[$i]; $c = $f.channel
-    $v = [int]$script:S.volumes[$c] + [Math]::Sign($e.Delta) * 13          # about 5% a notch
-    $v = [Math]::Max(0, [Math]::Min(255, $v))
+    # (0.8.5) 2% a notch, 5% when the wheel is spun fast; works in whole percents so it never lands on "76.4"
+    $now = Get-Date
+    $fast = (($now - $script:WheelAt).TotalMilliseconds -lt 70)
+    $script:WheelAt = $now
+    $pc = (Pct ([int]$script:S.volumes[$c])) + [Math]::Sign($e.Delta) * $(if ($fast) { 5 } else { 2 })
+    $pc = [Math]::Max(0, [Math]::Min(100, $pc))
+    $v = [int][Math]::Round($pc * 255 / 100.0)
     $e.Handled = $true
     if ($v -eq $script:S.volumes[$c]) { return }
     $script:S.volumes[$c] = $v
@@ -3173,6 +3180,37 @@ function Mini-Wheel($sender, $e) {
     $script:PendingVol[$c] = $v
     Paint-Volumes
     if (Is-Preview) { Say "Preview: $($Channels[$c]) set to $(Pct $v)% on screen only. Your GoXLR isn't touched." }
+}
+$script:WheelAt = [DateTime]::MinValue
+# (0.8.4) the colour bar on a small-bar tile is a slider: press on it and drag (a click anywhere else on the tile still mutes)
+function Mini-Slide($sender, $e) {
+    $i = [int]$sender.Tag; $f = $script:S.faders[$i]; if (-not $f) { return }
+    $c = $f.channel; $tr = $script:MiniUI[$i].track
+    $w = [double]$tr.ActualWidth; if ($w -lt 10) { return }
+    $x = $e.GetPosition($tr).X / $w
+    $v = [int][Math]::Round(255 * [Math]::Max(0.0, [Math]::Min(1.0, $x)))
+    if ($v -eq $script:S.volumes[$c]) { return }
+    $script:S.volumes[$c] = $v
+    $script:Hold[$c] = (Get-Date).AddMilliseconds(900)
+    $script:PendingVol[$c] = $v
+    Paint-Volumes
+    if (Is-Preview) { Say "Preview: $($Channels[$c]) set to $(Pct $v)% on screen only. Your GoXLR isn't touched." }
+}
+# the link button on the small bar: only there while NerdyTeK Music is running
+function Paint-LinkBtn {
+    if (-not $script:MiniLink) { return }
+    $want = $(if (Music-Alive) { 'Visible' } else { 'Collapsed' })
+    if ([string]$script:MiniLink.Visibility -ne $want) { $script:MiniLink.Visibility = $want }
+    $on = [bool]$Cfg.link
+    $script:MiniLink.Opacity = $(if ($on) { 1.0 } else { 0.45 })
+    $script:MiniLink.ToolTip = $(if ($on) { 'Linked: this bar sits under the NerdyTeK Music bar and moves with it. Click to unlink (or just drag this bar away).' } else { 'Not linked: this bar stays where you put it. Click to link it under the NerdyTeK Music bar again.' })
+}
+function Set-Link([bool]$on) {
+    $Cfg.link = $on; Save-Cfg
+    if (-not $on) { $script:Linked = $false; if ($script:Mini) { $Cfg.miniX = [int]$script:Mini.Left; $Cfg.miniY = [int]$script:Mini.Top; Save-Cfg } }
+    if ($script:LinkSwitch) { try { $script:LinkSwitch.IsChecked = $on } catch { } }
+    $script:LinkAt = [datetime]::MinValue
+    Paint-LinkBtn
 }
 function Make-Mini {
     if ($script:Mini) { return }
@@ -3186,7 +3224,7 @@ function Make-Mini {
     $card.BorderThickness = Th 1 1 1 1
     $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'
     $grip = New-Object Windows.Controls.TextBlock; $grip.FontFamily = New-Object Windows.Media.FontFamily 'Segoe MDL2 Assets'; $grip.Text = [string][char]0xE700
-    $grip.FontSize = 12; $grip.Margin = Th 0 0 8 0; $grip.VerticalAlignment = 'Center'; $grip.Cursor = [Windows.Input.Cursors]::SizeAll; $grip.ToolTip = 'Drag to move. (While it is linked with NerdyTeK Music it stays under the Music bar: Settings can unlink it.)'
+    $grip.FontSize = 12; $grip.Margin = Th 0 0 8 0; $grip.VerticalAlignment = 'Center'; $grip.Cursor = [Windows.Input.Cursors]::SizeAll; $grip.ToolTip = 'Drag to move. (While it is linked with NerdyTeK Music, dragging it away unlinks it. The link button links it again.)'
     $null = $row.Children.Add($grip)
     $dot = New-Object Windows.Shapes.Ellipse; $dot.Width = 8; $dot.Height = 8; $dot.Margin = Th 0 0 10 0; $dot.VerticalAlignment = 'Center'
     $null = $row.Children.Add($dot)
@@ -3197,22 +3235,44 @@ function Make-Mini {
         $cell.Child = $tile
         $cell.Tag = $i; $cell.Cursor = [Windows.Input.Cursors]::Hand
         $name = New-Object Windows.Controls.TextBlock; $name.FontSize = 12; $name.FontWeight = [Windows.FontWeights]::SemiBold; $name.TextTrimming = 'CharacterEllipsis'
-        $track = New-Object Windows.Controls.Border; $track.Height = 8; $track.CornerRadius = New-Object Windows.CornerRadius 4; $track.Margin = Th 0 5 0 3
+        $track = New-Object Windows.Controls.Border; $track.Height = 8; $track.CornerRadius = New-Object Windows.CornerRadius 4; $track.VerticalAlignment = 'Center'
         $fill = New-Object Windows.Controls.Border; $fill.Height = 8; $fill.CornerRadius = New-Object Windows.CornerRadius 4; $fill.HorizontalAlignment = 'Left'; $fill.Width = 0
         $track.Child = $fill
+        # a taller see-through strip around the thin bar, so it is easy to grab
+        $grab = New-Object Windows.Controls.Border; $grab.Background = [Windows.Media.Brushes]::Transparent; $grab.Height = 18; $grab.Margin = Th 0 1 0 0
+        $grab.Child = $track; $grab.Tag = $i; $grab.Cursor = [Windows.Input.Cursors]::SizeWE
+        $grab.ToolTip = 'Drag to set this fader. (Scrolling works too. A click on the name mutes it.)'
+        $grab.Add_MouseLeftButtonDown({ param($s, $e) $null = $s.CaptureMouse(); Mini-Slide $s $e; $e.Handled = $true })
+        $grab.Add_MouseMove({ param($s, $e) if ($s.IsMouseCaptured) { Mini-Slide $s $e } })
+        $grab.Add_MouseLeftButtonUp({ param($s, $e) if ($s.IsMouseCaptured) { $s.ReleaseMouseCapture() }; $e.Handled = $true })
         $pct = New-Object Windows.Controls.TextBlock; $pct.FontSize = 11
-        $null = $tile.Children.Add($name); $null = $tile.Children.Add($track); $null = $tile.Children.Add($pct)
-        $cell.ToolTip = 'Scroll to change this fader. Click to mute or unmute it.'
+        # (0.8.5) a small mute button on every tile, next to the percent
+        $mb = New-Object Windows.Controls.Border; $mb.Width = 24; $mb.Height = 16; $mb.CornerRadius = New-Object Windows.CornerRadius 8; $mb.Tag = $i
+        $mb.Cursor = [Windows.Input.Cursors]::Hand; $mb.VerticalAlignment = 'Center'
+        $mi = New-Object Windows.Controls.TextBlock; $mi.FontFamily = New-Object Windows.Media.FontFamily 'Segoe MDL2 Assets'; $mi.FontSize = 10
+        $mi.HorizontalAlignment = 'Center'; $mi.VerticalAlignment = 'Center'; $mi.IsHitTestVisible = $false
+        $mb.Child = $mi
+        $mb.Add_MouseLeftButtonDown({ param($s, $e) $e.Handled = $true })
+        $mb.Add_MouseLeftButtonUp({ param($s, $e) Toggle-FaderMute ([int]$s.Tag); $e.Handled = $true })
+        $foot = New-Object Windows.Controls.DockPanel; $foot.LastChildFill = $true
+        [Windows.Controls.DockPanel]::SetDock($mb, 'Right'); $null = $foot.Children.Add($mb); $null = $foot.Children.Add($pct)
+        $pct.VerticalAlignment = 'Center'
+        $null = $tile.Children.Add($name); $null = $tile.Children.Add($grab); $null = $tile.Children.Add($foot)
+        $cell.ToolTip = 'Drag the colour bar or scroll to change this fader. The small speaker button mutes it (so does a click on the name).'
         $cell.Add_MouseWheel({ param($s, $e) Mini-Wheel $s $e })
         $cell.Add_MouseLeftButtonDown({ param($s, $e) $e.Handled = $true })    # a click on a fader mutes it; it does not drag the bar
         $cell.Add_MouseLeftButtonUp({ param($s, $e) Toggle-FaderMute ([int]$s.Tag); $e.Handled = $true })
         $null = $row.Children.Add($cell)
-        $script:MiniUI += @{ name = $name; track = $track; fill = $fill; pct = $pct; tile = $tile; cell = $cell }
+        $script:MiniUI += @{ name = $name; track = $track; fill = $fill; pct = $pct; tile = $tile; cell = $cell; mute = $mb; muteIcon = $mi }
     }
     $mic = New-Object Windows.Controls.Button; $mic.Style = $Win.Resources['Btn']; $mic.Padding = Th 0 0 0 0; $mic.Width = 34; $mic.Height = 34; $mic.Margin = Th 2 0 6 0; $mic.Focusable = $false
     $mic.FontFamily = New-Object Windows.Media.FontFamily 'Segoe MDL2 Assets'; $mic.FontSize = 15; $mic.FontWeight = [Windows.FontWeights]::Normal
     $mic.Add_Click({ Toggle-Cough })
     $null = $row.Children.Add($mic)
+    $lk = New-Object Windows.Controls.Button; $lk.Style = $Win.Resources['Btn']; $lk.Padding = Th 0 0 0 0; $lk.Width = 30; $lk.Height = 30; $lk.FontWeight = [Windows.FontWeights]::Normal; $lk.Margin = Th 0 0 6 0; $lk.Focusable = $false
+    $lk.FontFamily = New-Object Windows.Media.FontFamily 'Segoe MDL2 Assets'; $lk.Content = [string][char]0xE71B; $lk.Visibility = 'Collapsed'
+    $lk.Add_Click({ Set-Link (-not [bool]$Cfg.link) })
+    $null = $row.Children.Add($lk); $script:MiniLink = $lk
     $big = New-Object Windows.Controls.Button; $big.Style = $Win.Resources['Btn']; $big.Padding = Th 0 0 0 0; $big.Width = 30; $big.Height = 30; $big.FontWeight = [Windows.FontWeights]::Normal; $big.Margin = Th 0 0 4 0; $big.Focusable = $false
     $big.FontFamily = New-Object Windows.Media.FontFamily 'Segoe MDL2 Assets'; $big.Content = [string][char]0xE740
     $big.ToolTip = 'More: open the full window with every setting'; $big.Add_Click({ Show-Main })
@@ -3225,7 +3285,10 @@ function Make-Mini {
     # drag it from anywhere that is not a button; it remembers where
     $card.Add_MouseLeftButtonDown({ param($s, $e)
         if ($e.ClickCount -ge 2) { Show-Main; $e.Handled = $true; return }       # double-click the bar: open the big window
-        if ($e.OriginalSource -is [Windows.Controls.TextBlock] -or $e.OriginalSource -is [Windows.Controls.Border]) { try { $script:Mini.DragMove() } catch { } } })
+        if ($e.OriginalSource -is [Windows.Controls.TextBlock] -or $e.OriginalSource -is [Windows.Controls.Border]) {
+            if ($script:Linked) { Set-Link $false; Say 'Unlinked from NerdyTeK Music. The link button on the small bar links it again.' }
+            try { $script:Mini.DragMove() } catch { }
+        } })
     # (while it is linked under the Music bar its place is not yours, so it is not remembered)
     $o.Add_LocationChanged({ if ($script:Mini -and -not $script:LinkMoving -and -not $script:Linked) { $Cfg.miniX = [int]$script:Mini.Left; $Cfg.miniY = [int]$script:Mini.Top } })
     $o.Add_SourceInitialized({ param($s, $e) try { [NtGxWin]::NoActivate((New-Object Windows.Interop.WindowInteropHelper $s).Handle) } catch { } })
@@ -3276,7 +3339,13 @@ function Paint-Mini {
         $u.name.Text = $(if ($f.text) { $f.text } else { $Channels[$f.channel] })
         $u.name.Foreground = Brush $(if ($f.muted) { '#FF6961' } else { $t.text })
         $p = Pct $script:S.volumes[$f.channel]
-        $u.pct.Text = $(if ($f.muted) { "$p%  muted" } else { "$p%" }); $u.pct.Foreground = Brush $t.dim
+        $u.pct.Text = "$p%"; $u.pct.Foreground = Brush $t.dim
+        if ($u.mute) {
+            $u.muteIcon.Text = [string][char]$(if ($f.muted) { 0xE74F } else { 0xE767 })
+            $u.muteIcon.Foreground = Brush $(if ($f.muted) { '#FFFFFF' } else { $t.dim })
+            $u.mute.Background = Brush $(if ($f.muted) { '#FF453A' } else { '#1E' + $t.text.TrimStart('#') })
+            $u.mute.ToolTip = $(if ($f.muted) { 'Muted. Click to unmute.' } else { 'Click to mute this fader.' })
+        }
         $u.track.Background = Brush (Mix-Hex $t.card $t.text 0.16)
         $u.cell.Background = Brush ('#12' + $t.text.TrimStart('#'))
         try { $u.fill.Background = Brush $f.colour } catch { $u.fill.Background = Brush $t.accent }
@@ -3345,7 +3414,9 @@ foreach ($p in $Pages) {
     $el["Nav$p"].Add_Checked({ param($s, $e) Show-Page ([string]$s.Content); Save-Cfg })
 }
 $el.MicQuick.Add_Click({ Toggle-Cough })
-$el.MiniBtn.Add_Click({ Toggle-Mini })
+# (0.8.4) "Small" means: go small. Show the little panel and put this big window away.
+# (It used to switch the little panel on and off, so with the panel already showing it just hid it.)
+$el.MiniBtn.Add_Click({ Show-Mini; Keep-WinPlace; Save-Cfg; $Win.Hide() })
 $el.HelpBtn.Add_Click({ Open-Help })
 # scroll the mouse wheel over any slider to move it (in Live this moves the GoXLR's motor faders too),
 # instead of scrolling the page

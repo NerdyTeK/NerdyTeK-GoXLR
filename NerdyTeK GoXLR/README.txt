@@ -49,10 +49,14 @@ GOING LIVE
 THE SMALL BAR
   Grip (three lines)   Drag it, or any empty spot, to move the bar. Double-click the bar: the big window.
   Dot                  Green = Live. Orange = Preview.
-  Fader tiles          Name, a bar in the fader's own colour, its level.
-                       Scroll the mouse wheel on a tile to change it. Click a tile to mute or unmute.
+  Fader tiles          Name, a bar in the fader's own colour, its level, and a small speaker button.
+                       Drag the colour bar to set the fader, or scroll the mouse wheel on the tile
+                       (2% a notch, 5% when you spin it fast). The speaker button mutes or unmutes.
   Mic icon             Plain = your mic is on. Red and crossed out = muted. Click to switch.
+  Link icon            Only there while NerdyTeK Music is running. Click to unlink this bar from the
+                       Music bar, or to link it again. Dragging this bar away also unlinks it.
   Arrows icon          More: opens the big window.
+  Fade                 The bar goes see-through until your mouse is on it (Settings can turn that off).
   X                    Hides the bar while the big window is open. If the big window is closed, it closes
                        the app.
 
