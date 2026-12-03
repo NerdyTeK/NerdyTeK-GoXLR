@@ -9,6 +9,12 @@
 > [!WARNING]
 > **This app is not finished.** It runs day to day on the maker's own GoXLR, but it is still being built and it can have errors. It has been tested on one full-size GoXLR on Windows 11. If something goes wrong, see [Found a problem?](#found-a-problem)
 
+<p align="center"><img src="docs/img/bar.png" width="88%" alt="The small bar, linked under the NerdyTeK Music bar"></p>
+
+<p align="center"><img src="docs/img/mixer.png" width="88%" alt="The Mixer page"></p>
+
+<p align="center"><sub>Pictures are drawn with example names. Yours will show your own.</sub></p>
+
 ## What it does
 
 > **Want both apps?** NerdyTeK Music and NerdyTeK GoXLR come together in one download: [NerdyTeK Apps](https://github.com/NerdyTeK/NerdyTeK-Apps/releases/latest). Each works alone, and they link when both are running.
