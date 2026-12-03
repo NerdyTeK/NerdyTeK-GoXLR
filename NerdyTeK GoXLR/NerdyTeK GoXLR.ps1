@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.7'
+$Version = '0.8.8'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -405,7 +405,7 @@ $Cfg.looks = @($Cfg.looks | Where-Object { $_ })
 function Save-Cfg { try { ($Cfg | ConvertTo-Json -Depth 10) | Set-Content -Path $CfgPath -Encoding UTF8 } catch { Log "settings not saved: $_" } }
 
 # --- names ---------------------------------------------------------------------------------------------
-# looks (0.4): soft glass colours
+# looks (0.4): soft glass colors
 $Themes = [ordered]@{
     # (0.7) follows NerdyTeK Music's own settings
     music    = @{ name = 'Same as NerdyTeK Music'; bg = '#0F0D0D'; card = '#2A2223'; hover = '#662E2B'; accent = '#FF4D4D'; gold = '#FFD12E'; text = '#F5F0E6'; dim = '#B8ADA3' }
@@ -428,7 +428,7 @@ $Themes = [ordered]@{
     blood    = @{ name = 'Blood Moon'; bg = '#0C0507'; card = '#220E13'; hover = '#6B1524'; accent = '#E0113C'; gold = '#FF8FA3'; text = '#FFECEF'; dim = '#C79AA3'; ink = '#FFFFFF' }
     ice      = @{ name = 'Ice';        bg = '#0A0F14'; card = '#18222E'; hover = '#2E5C80'; accent = '#9BE7FF'; gold = '#FFFFFF'; text = '#F0FAFF'; dim = '#A9BECC' }
     royal    = @{ name = 'Royal';      bg = '#0B0914'; card = '#1B1733'; hover = '#3B2F8A'; accent = '#7C5CFF'; gold = '#FFD700'; text = '#F1EEFF'; dim = '#ABA4CC'; ink = '#FFFFFF' }
-    # two looks that move: Rainbow slowly flows through every colour; My GoXLR takes the colour of your GoXLR's lights
+    # two looks that move: Rainbow slowly flows through every color; My GoXLR takes the color of your GoXLR's lights
     rainbow  = @{ name = 'Rainbow (flows)';        flow = $true;   bg = '#0B0B0E'; card = '#1D1D24'; hover = '#3A3A4A'; accent = '#FF4D4D'; gold = '#FFFFFF'; text = '#F5F5F7'; dim = '#A8A8B5' }
     goxlr    = @{ name = 'My GoXLR (its lights)';  follow = $true; bg = '#0C0C0F'; card = '#1E1E25'; hover = '#3C3C4C'; accent = '#00FFFF'; gold = '#FFFFFF'; text = '#F5F5F7'; dim = '#A8A8B5' }
     # the glass looks from 0.4 / 0.5
@@ -471,10 +471,10 @@ $MegaStyles   = [ordered]@{ Megaphone = 'Megaphone'; Radio = 'Radio'; OnThePhone
 $RobotStyles  = [ordered]@{ Robot1 = 'Robot 1'; Robot2 = 'Robot 2'; Robot3 = 'Robot 3' }
 $TuneStyles   = [ordered]@{ Natural = 'Natural'; Medium = 'Medium'; Hard = 'Hard' }
 $TuneSources  = [ordered]@{ All = 'Everything'; Music = 'Music'; Game = 'Game'; LineIn = 'Line In'; System = 'System' }
-$FaderStyles  = [ordered]@{ TwoColour = 'Two colours'; Gradient = 'Gradient'; Meter = 'Meter'; GradientMeter = 'Gradient + meter' }
+$FaderStyles  = [ordered]@{ TwoColour = 'Two colors'; Gradient = 'Gradient'; Meter = 'Meter'; GradientMeter = 'Gradient + meter' }
 $AnimModes   = [ordered]@{ None = 'No animation'; Simple = 'Simple'; Ripple = 'Ripple'; RetroRainbow = 'Retro rainbow'; RainbowDark = 'Rainbow (dark)'; RainbowBright = 'Rainbow (bright)' }
 $AnimDirs    = [ordered]@{ Down = 'Down'; Up = 'Up'; Off = 'Still' }
-$OffStyles   = [ordered]@{ Dimmed = 'Dim the on colour'; Colour2 = 'Use the off colour'; DimmedColour2 = 'Dim the off colour' }
+$OffStyles   = [ordered]@{ Dimmed = 'Dim the on color'; Colour2 = 'Use the off color'; DimmedColour2 = 'Dim the off color' }
 # the buttons whose lights you can set. The first three are groups (all the mute buttons, all six effect presets,
 # the four effect buttons); the others are single buttons. The value is what we call it on screen.
 $LightButtons = [ordered]@{ FaderMute = 'Fader mute buttons'; Cough = 'Cough button'; Bleep = 'Bleep button'
@@ -584,7 +584,7 @@ function Load-Preview {
         $f.muted = ((A $mu "mute${n}state") -notin @('', '0'))
     }
     $g = Hex-Of (A $r.SelectSingleNode('globalColour') 'globalColourcolour0'); if ($g) { $st.lighting.global = $g }
-    # button lights: on colour, off colour and what the button shows when off
+    # button lights: on color, off color and what the button shows when off
     $offOf = @{ DIMMED = 'Dimmed'; COLOUR2 = 'Colour2'; DIMMED_COLOUR2 = 'DimmedColour2' }
     $nodeOf = @{ FaderMute = 'mute1'; Cough = 'muteChat'; Bleep = 'swear'; EffectSelector = 'effects1'; EffectTypes = 'megaphoneEffect'; EffectFx = 'fxClear' }
     foreach ($b in $LightButtons.Keys) {
@@ -968,7 +968,7 @@ $Xaml = @'
     <WindowChrome CaptionHeight="50" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
   <Window.Resources>
-    <!-- colours: Apply-Theme replaces all of these when the window opens -->
+    <!-- colors: Apply-Theme replaces all of these when the window opens -->
     <SolidColorBrush x:Key="Bg" Color="#16171C"/>
     <SolidColorBrush x:Key="Card" Color="#CC23252D"/>
     <SolidColorBrush x:Key="Card2" Color="#14FFFFFF"/>
@@ -1029,7 +1029,7 @@ $Xaml = @'
       </Setter>
     </Style>
 
-    <!-- every button: a soft rounded pill. Hovering lightens it (its own colour, e.g. red for muted, stays). -->
+    <!-- every button: a soft rounded pill. Hovering lightens it (its own color, e.g. red for muted, stays). -->
     <Style x:Key="Btn" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Background" Value="{DynamicResource Card2}"/>
@@ -1142,7 +1142,7 @@ $Xaml = @'
         <Border Height="6" CornerRadius="3" Background="{DynamicResource Accent}" VerticalAlignment="Center"/>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <!-- the filled part of a big fader takes the fader's own colour (the Slider's Foreground) -->
+    <!-- the filled part of a big fader takes the fader's own color (the Slider's Foreground) -->
     <Style x:Key="FillV" TargetType="RepeatButton">
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
@@ -1186,7 +1186,7 @@ $Xaml = @'
         </Grid>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <!-- a big fader: a thin track that fills in the fader's colour from the bottom, with a round white knob -->
+    <!-- a big fader: a thin track that fills in the fader's color from the bottom, with a round white knob -->
     <Style x:Key="VSlider" TargetType="Slider">
       <Setter Property="Minimum" Value="0"/>
       <Setter Property="Maximum" Value="100"/>
@@ -1457,7 +1457,7 @@ function Mix-Hex([string]$a, [string]$b, [double]$k) {
     $r = [int]($ca.R + ($cb.R - $ca.R) * $k); $g = [int]($ca.G + ($cb.G - $ca.G) * $k); $bl = [int]($ca.B + ($cb.B - $ca.B) * $k)
     return ('#{0:X2}{1:X2}{2:X2}' -f $r, $g, $bl)
 }
-# the look NerdyTeK Music is wearing right now: its look and, if you picked one there, your own colour
+# the look NerdyTeK Music is wearing right now: its look and, if you picked one there, your own color
 $MusicCfgPath = Join-Path $DataDir 'music.json'
 $script:MusicLook = $null; $script:MusicSig = ''; $script:MusicAt = [DateTime]::MinValue
 function Read-MusicLook {
@@ -1490,7 +1490,7 @@ function Sync-MusicLook {
     $script:MusicLook = $n; $script:MusicSig = $sig
     Apply-Theme; Paint-All
 }
-# a soft patch of colour that fades to nothing (the glow behind the window)
+# a soft patch of color that fades to nothing (the glow behind the window)
 function Glow-Brush([string]$hex, [double]$cx, [double]$cy, [int]$alpha) {
     $c = [Windows.Media.ColorConverter]::ConvertFromString($hex)
     $b = New-Object Windows.Media.RadialGradientBrush
@@ -1514,7 +1514,7 @@ function Apply-Theme {
         $Win.Resources['Line'] = Brush ('#24' + $tx)
         $Win.Resources['Stroke'] = Brush ('#1A' + $tx)
     } else {
-        # the Music player's looks: solid dark cards, solid buttons that light up in the look's hover colour
+        # the Music player's looks: solid dark cards, solid buttons that light up in the look's hover color
         $Win.Resources['Card'] = Brush (Mix-Hex $t.bg $t.card 0.55)
         $Win.Resources['Card2'] = Brush $t.card
         $Win.Resources['Hover'] = Brush $t.hover
@@ -1524,7 +1524,7 @@ function Apply-Theme {
     $Win.Resources['Solid'] = Brush (Mix-Hex $t.card $t.text 0.07)
     $Win.Resources['Panel'] = Brush $t.bg       # solid: nothing behind the window shows through the panels
     $script:AccNow = [Windows.Media.ColorConverter]::ConvertFromString($t.accent)
-    # (0.5.6) made with Brush, like every other colour here. A brush from New-Object arrives in the look's
+    # (0.5.6) made with Brush, like every other color here. A brush from New-Object arrives in the look's
     # table still inside PowerShell's wrapper, and the window then refuses it ("not a valid value").
     $script:AccBrush = Brush $t.accent
     $Win.Resources['Accent'] = Brush $t.accent
@@ -1542,14 +1542,14 @@ function Apply-Theme {
     Paint-Edge
     Paint-Mini
 }
-# --- colours that react (0.5.3): screen only, nothing is sent to the GoXLR and no sound is listened to -------
+# --- colors that react (0.5.3): screen only, nothing is sent to the GoXLR and no sound is listened to -------
 $script:AccNow = $null; $script:AccBrush = $null; $script:Hue = 0.0; $script:FlowSkip = $false
 $script:TouchColour = ''; $script:TouchUntil = [DateTime]::MinValue
 function Bright-Enough([string]$hex) {
     try { $c = [Windows.Media.ColorConverter]::ConvertFromString($hex); return (($c.R + $c.G + $c.B) -ge 120) } catch { return $false }
 }
 # (0.6) the thin edge of the three panels: red while your mic is muted (if that reaction is on), else the
-# look's own edge. The main colour itself no longer turns red, so every look keeps its colours.
+# look's own edge. The main color itself no longer turns red, so every look keeps its colors.
 $script:EdgeIs = ''
 function Paint-Edge {
     $t = Theme-Of
@@ -1558,7 +1558,7 @@ function Paint-Edge {
     $script:EdgeIs = $want
     $Win.Resources['Edge'] = Brush $want
 }
-# what the main colour should be right now
+# what the main color should be right now
 function Accent-Target {
     $t = Theme-Of
     if ($Cfg.reactFader -and (Get-Date) -lt $script:TouchUntil -and $script:TouchColour) { return $script:TouchColour }
@@ -1566,7 +1566,7 @@ function Accent-Target {
     if ($t.follow) { $g = [string]$script:S.lighting.global; if (Bright-Enough $g) { return $g } }
     return $t.accent
 }
-# every timer tick: glide a quarter of the way to that colour
+# every timer tick: glide a quarter of the way to that color
 function Flow-Tick {
     if (-not $script:AccBrush -or -not $script:S) { return }
     if ($Win.WindowState -eq 'Minimized' -or -not $Win.IsVisible) { return }
@@ -1761,7 +1761,7 @@ function New-ColourRow([string]$key, [string]$label, [string]$tip) {
     $row = New-Row @(230, -1); $row.Margin = Th 0 4 0 4
     $l = New-Text $label 13; $l.VerticalAlignment = 'Center'; $l.ToolTip = $tip
     $chip = New-Object Windows.Controls.Button; $chip.Style = $Win.FindResource('Chip'); $chip.Tag = $key; $chip.HorizontalAlignment = 'Left'
-    $chip.ToolTip = "$tip Click to pick a colour."
+    $chip.ToolTip = "$tip Click to pick a color."
     $chip.Add_Click({ param($s, $e) Show-ColourPicker $s })
     Put $row $l 0; Put $row $chip 1
     $script:Edits[$key] = @{ kind = 'colour'; ctl = $chip }
@@ -1788,7 +1788,7 @@ function Paint-Edits {
     } finally { $script:Painting = $false }
 }
 
-# --- colour picker: one shared pop-up -----------------------------------------------------------------
+# --- color picker: one shared pop-up -----------------------------------------------------------------
 function Hsv-Hex([double]$h, [double]$s, [double]$v) {
     $c = $v * $s; $x = $c * (1 - [Math]::Abs((($h / 60) % 2) - 1)); $m = $v - $c
     $r, $g, $b = switch ([int][Math]::Floor($h / 60) % 6) { 0 { $c, $x, 0 } 1 { $x, $c, 0 } 2 { 0, $c, $x } 3 { 0, $x, $c } 4 { $x, 0, $c } default { $c, 0, $x } }
@@ -1822,7 +1822,7 @@ function Show-ColourPicker($chip) {
     Add $sp $grid | Out-Null
     $t = Theme-Of
     $tw = New-Wrap; $tw.Margin = Th 0 4 0 8
-    foreach ($pair in @(@('This app''s colour', $t.accent), @('Its second colour', $t.gold))) {
+    foreach ($pair in @(@('This app''s color', $t.accent), @('Its second color', $t.gold))) {
         $b = New-Btn $pair[0] "Use $($pair[1]) from this app's look."; $b.Tag = $pair[1]; $b.Margin = Th 0 0 6 0; $b.Padding = Th 10 5 10 5
         $b.Add_Click({ param($s, $e) Pick-Colour ([string]$s.Tag) })
         Add $tw $b | Out-Null
@@ -1830,9 +1830,9 @@ function Show-ColourPicker($chip) {
     Add $sp $tw | Out-Null
     $r = New-Row @(-1, 0)
     $tb = New-Object Windows.Controls.TextBox; $tb.Style = $Win.FindResource('Field'); $tb.Text = [string](Get-Value $script:S $script:PickKey)
-    $tb.ToolTip = 'Type any colour as #RRGGBB, for example #B400FF.'
-    $ok = New-Btn 'Use' 'Use the colour typed on the left.'; $ok.Margin = Th 8 0 0 0; $ok.Tag = $tb
-    $ok.Add_Click({ param($s, $e) $hx = ([string]$s.Tag.Text).Trim(); if (-not $hx.StartsWith('#')) { $hx = "#$hx" }; if ($hx -match '^#[0-9A-Fa-f]{6}$') { Pick-Colour $hx } else { Say 'That colour needs 6 letters/numbers, like #B400FF.' } })
+    $tb.ToolTip = 'Type any color as #RRGGBB, for example #B400FF.'
+    $ok = New-Btn 'Use' 'Use the color typed on the left.'; $ok.Margin = Th 8 0 0 0; $ok.Tag = $tb
+    $ok.Add_Click({ param($s, $e) $hx = ([string]$s.Tag.Text).Trim(); if (-not $hx.StartsWith('#')) { $hx = "#$hx" }; if ($hx -match '^#[0-9A-Fa-f]{6}$') { Pick-Colour $hx } else { Say 'That color needs 6 letters/numbers, like #B400FF.' } })
     Put $r $tb 0; Put $r $ok 1
     Add $sp $r | Out-Null
     Show-Pop $chip $sp
@@ -1841,7 +1841,7 @@ function Pick-Colour([string]$hex) {
     Close-Pop
     if (-not $script:PickKey) { return }
     Set-Edit $script:PickKey ($hex.ToUpper())
-    Note-Preview 'Colour changed'
+    Note-Preview 'Color changed'
 }
 
 # --- Mixer page ----------------------------------------------------------------------------------------
@@ -1987,7 +1987,7 @@ function Paint-Mixer {
     for ($i = 0; $i -lt 4; $i++) {
         $f = $script:S.faders[$i]; $ui = $script:FaderUI[$i]
         $on[$f.channel] = $f.letter
-        # the fat bar fills in the fader's own colour (a colour too dark to see falls back to the look's accent)
+        # the fat bar fills in the fader's own color (a color too dark to see falls back to the look's accent)
         try {
             $fc = [Windows.Media.ColorConverter]::ConvertFromString([string]$f.colour)
             if (($fc.R + $fc.G + $fc.B) -lt 120) { throw 'dark' }
@@ -2303,17 +2303,17 @@ function Paint-Effects {
 # --- Lights page ---------------------------------------------------------------------------------------
 function Build-Lights {
     $h = $el.LightsHost; $h.Children.Clear()
-    Add $h (New-Header 'Lights' 'Every light on your GoXLR. Click a colour to change it. Saved looks let you switch the whole lot in one click.') | Out-Null
+    Add $h (New-Header 'Lights' 'Every light on your GoXLR. Click a color to change it. Saved looks let you switch the whole lot in one click.') | Out-Null
 
     # quick looks
     $card = New-Card
     $sp = New-Stack
     Add $sp (New-Title 'Quick looks' 'One click changes all the lights. Mute buttons always stay red when muted, so you can see it.') | Out-Null
     $w = New-Wrap
-    $b = New-Btn 'Match this app' 'Lights in the colours of the look this app uses.'; $b.Margin = Th 0 0 8 8
-    $b.Add_Click({ $t = Theme-Of; Apply-Look (One-Colour-Look $t.accent $t.gold) "the $($t.name) colours" })
+    $b = New-Btn 'Match this app' 'Lights in the colors of the look this app uses.'; $b.Margin = Th 0 0 8 8
+    $b.Add_Click({ $t = Theme-Of; Apply-Look (One-Colour-Look $t.accent $t.gold) "the $($t.name) colors" })
     Add $w $b | Out-Null
-    $b = New-Btn 'All one colour...' 'Pick one colour for every light.'; $b.Margin = Th 0 0 8 8
+    $b = New-Btn 'All one color...' 'Pick one color for every light.'; $b.Margin = Th 0 0 8 8
     $b.Add_Click({ param($s, $e) Show-OneColour $s })
     Add $w $b | Out-Null
     $b = New-Btn 'Rainbow' 'Turns on the rainbow animation.'; $b.Margin = Th 0 0 8 8
@@ -2326,7 +2326,7 @@ function Build-Lights {
     Add $sp (New-Text 'My saved looks' 13 'Dim') | Out-Null
     $r = New-Row @(-1, 0); $r.Margin = Th 0 6 0 8
     $script:LookName = New-Object Windows.Controls.TextBox; $script:LookName.Style = $Win.FindResource('Field'); $script:LookName.Text = 'My look'
-    $save = New-Btn 'Save these lights' 'Saves every light colour as a look you can switch back to.'; $save.Margin = Th 8 0 0 0
+    $save = New-Btn 'Save these lights' 'Saves every light color as a look you can switch back to.'; $save.Margin = Th 8 0 0 0
     $save.Add_Click({ Save-Look })
     Put $r $script:LookName 0; Put $r $save 1
     Add $sp $r | Out-Null
@@ -2345,26 +2345,26 @@ function Build-Lights {
     Add $h $card | Out-Null
 
     $wrap = New-Wrap
-    $c, $sp = New-FxCard 'Main colour and animation' 'The main colour is used across the GoXLR.'
-    Add $sp (New-ColourRow 'light.global' 'Main colour' 'The GoXLR''s main colour.') | Out-Null
+    $c, $sp = New-FxCard 'Main color and animation' 'The main color is used across the GoXLR.'
+    Add $sp (New-ColourRow 'light.global' 'Main color' 'The GoXLR''s main color.') | Out-Null
     Add $sp (New-ColourRow 'light.simple.Accent' 'GoXLR logo' 'The light behind the GoXLR logo.') | Out-Null
     Add $sp (New-Choice 'light.anim.mode' 'Animation' $AnimModes 'Moving light effects. Needs recent GoXLR firmware.') | Out-Null
     Add $sp (New-SliderRow 'light.anim.mod1' 'Animation setting 1' 0 100 '' 'Changes the animation (speed or spread, depending on the animation).') | Out-Null
     Add $sp (New-SliderRow 'light.anim.mod2' 'Animation setting 2' 0 100 '' 'Changes the animation. Some animations do not use this one; then it does nothing.') | Out-Null
-    Add $sp (New-Choice 'light.anim.dir' 'Waterfall' $AnimDirs 'Which way the colours flow down the faders.') | Out-Null
+    Add $sp (New-Choice 'light.anim.dir' 'Waterfall' $AnimDirs 'Which way the colors flow down the faders.') | Out-Null
     Add $wrap $c | Out-Null
     foreach ($l in $Letters) {
         $c, $sp = New-FxCard "Fader $l" ''
-        Add $sp (New-ColourRow "light.$l.top" 'Top colour' "The colour at the top of fader $l.") | Out-Null
-        Add $sp (New-ColourRow "light.$l.bottom" 'Bottom colour' "The colour at the bottom of fader $l.") | Out-Null
+        Add $sp (New-ColourRow "light.$l.top" 'Top color' "The color at the top of fader $l.") | Out-Null
+        Add $sp (New-ColourRow "light.$l.bottom" 'Bottom color' "The color at the bottom of fader $l.") | Out-Null
         Add $sp (New-Choice "light.$l.style" 'Style' $FaderStyles 'Meter = the lights bounce with the sound.') | Out-Null
-        Add $sp (New-ColourRow "light.simple.Scribble$([array]::IndexOf($Letters, $l) + 1)" 'Screen colour' "The little screen above fader $l.") | Out-Null
+        Add $sp (New-ColourRow "light.simple.Scribble$([array]::IndexOf($Letters, $l) + 1)" 'Screen color' "The little screen above fader $l.") | Out-Null
         Add $wrap $c | Out-Null
     }
     foreach ($b in $LightButtons.Keys) {
         $c, $sp = New-FxCard $LightButtons[$b] ''
-        Add $sp (New-ColourRow "light.btn.$b.on" 'When on / pressed' 'The colour when the button is on.') | Out-Null
-        Add $sp (New-ColourRow "light.btn.$b.off" 'When off' 'The colour when the button is off (used by the off look below).') | Out-Null
+        Add $sp (New-ColourRow "light.btn.$b.on" 'When on / pressed' 'The color when the button is on.') | Out-Null
+        Add $sp (New-ColourRow "light.btn.$b.off" 'When off' 'The color when the button is off (used by the off look below).') | Out-Null
         Add $sp (New-Choice "light.btn.$b.offstyle" 'When off, the button' $OffStyles 'What the button shows while it is off.') | Out-Null
         Add $wrap $c | Out-Null
     }
@@ -2393,7 +2393,7 @@ function Paint-LightPreview {
         Add $script:LightPreview $sp | Out-Null
     }
 }
-# a look = every light key and its colour/value
+# a look = every light key and its color/value
 function Light-Keys {
     $k = @('light.global', 'light.anim.mode')
     foreach ($l in $Letters) { $k += "light.$l.top", "light.$l.bottom", "light.$l.style" }
@@ -2423,7 +2423,7 @@ function Apply-Look($look, [string]$what, [bool]$isUndo = $false) {
 }
 function Show-OneColour($target) {
     $sp = New-Stack; $sp.Width = 300
-    Add $sp (New-Text 'Pick one colour for every light' 13 'Dim') | Out-Null
+    Add $sp (New-Text 'Pick one color for every light' 13 'Dim') | Out-Null
     $grid = New-Object Windows.Controls.Primitives.UniformGrid; $grid.Columns = 8; $grid.Margin = Th 0 8 0 0
     foreach ($c in $PickerColours) {
         $d = New-Object Windows.Controls.Button; $d.Style = $Win.FindResource('Dot'); $d.Background = Brush $c; $d.Tag = $c; $d.ToolTip = $c
@@ -2726,7 +2726,7 @@ function Open-Report {
 $HelpItems = @(
     @{ head = 'The small bar' },
     @{ icon = 0xE700; name = 'Grip'; text = 'Drag here (or any empty spot) to move the bar. Double-click the bar to open the big window.' },
-    @{ name = 'Fader tiles'; text = 'Your four faders: name, a bar in its GoXLR colour, and its level. Scroll the mouse wheel on one to change it. Click it to mute or unmute.' },
+    @{ name = 'Fader tiles'; text = 'Your four faders: name, a bar in its GoXLR color, and its level. Scroll the mouse wheel on one to change it. Click it to mute or unmute.' },
     @{ icon = 0xE720; name = 'Mic'; text = 'Your mic. Plain = on. Red and crossed out = muted. Click to switch. Same as the cough button on the GoXLR.' },
     @{ icon = 0xE740; name = 'More'; text = 'Opens the big window with every setting.' },
     @{ icon = 0xE711; name = 'Close'; text = 'Hides the small bar while the big window is open. If the big window is closed, this closes the app. Your GoXLR keeps playing either way.' },
@@ -2739,7 +2739,7 @@ $HelpItems = @(
     @{ icon = 0xE8D6; name = 'Sampler'; text = 'Your sample pads in banks A, B and C, and how each pad plays.' },
     @{ icon = 0xE8F1; name = 'Scenes'; text = 'Save your whole mix under a name and switch back to it with one click.' },
     @{ icon = 0xE7F5; name = 'Windows'; text = 'Every program''s own volume, which programs are playing and how loud, and your playback and recording devices.' },
-    @{ icon = 0xE713; name = 'Settings'; text = 'Looks, colours that react, Live control, linking with NerdyTeK Music, and reporting a problem.' },
+    @{ icon = 0xE713; name = 'Settings'; text = 'Looks, colors that react, Live control, linking with NerdyTeK Music, and reporting a problem.' },
     @{ head = 'Words on screen' },
     @{ name = 'Live'; text = 'Green. This app is controlling your real GoXLR through GoXLR Utility.' },
     @{ name = 'Preview'; text = 'Orange. This app is only showing a copy of your saved profile. Nothing you do reaches the GoXLR.' },
@@ -3004,7 +3004,7 @@ function Build-Settings {
     $tw = New-Wrap
     foreach ($k in $Themes.Keys) {
         $t = $Themes[$k]
-        $b = New-Btn $t.name "Use the $($t.name) colours."; $b.Tag = $k; $b.Margin = Th 0 0 8 8; $b.MinWidth = 96
+        $b = New-Btn $t.name "Use the $($t.name) colors."; $b.Tag = $k; $b.Margin = Th 0 0 8 8; $b.MinWidth = 96
         $b.Background = Brush $t.card; $b.Foreground = Brush $t.accent
         $b.Add_Click({ param($s, $e) $Cfg.theme = [string]$s.Tag; $script:MusicLook = $null; Save-Cfg; Apply-Theme; Paint-All; Paint-LookPicker })
         Add $tw $b | Out-Null; $script:LookBtns[$k] = $b
@@ -3015,11 +3015,11 @@ function Build-Settings {
 
     $card = New-Card
     $sp = New-Stack
-    Add $sp (New-Title 'Colours that react' 'On screen only. Nothing here is sent to your GoXLR, and it never listens to your sound.') | Out-Null
+    Add $sp (New-Title 'Colors that react' 'On screen only. Nothing here is sent to your GoXLR, and it never listens to your sound.') | Out-Null
     $x = New-Switch 'Turn the edge of the window red while my mic is muted' 'So you can see at a glance that nobody hears you.'; $x.IsChecked = [bool]$Cfg.reactMute
     $x.Add_Click({ param($s, $e) $Cfg.reactMute = [bool]$s.IsChecked; Save-Cfg; Paint-Edge })
     Add $sp $x | Out-Null
-    $x = New-Switch 'Take the colour of the fader I am moving' 'Move a fader and the window glides to that fader''s colour for a moment, then back.'; $x.IsChecked = [bool]$Cfg.reactFader
+    $x = New-Switch 'Take the color of the fader I am moving' 'Move a fader and the window glides to that fader''s color for a moment, then back.'; $x.IsChecked = [bool]$Cfg.reactFader
     $x.Add_Click({ param($s, $e) $Cfg.reactFader = [bool]$s.IsChecked; Save-Cfg })
     Add $sp $x | Out-Null
     $card.Child = $sp; Add $h $card | Out-Null
@@ -3213,7 +3213,7 @@ function Mini-Wheel($sender, $e) {
     if (Is-Preview) { Say "Preview: $($Channels[$c]) set to $(Pct $v)% on screen only. Your GoXLR isn't touched." }
 }
 $script:WheelAt = [DateTime]::MinValue
-# (0.8.4) the colour bar on a small-bar tile is a slider: press on it and drag (a click anywhere else on the tile still mutes)
+# (0.8.4) the color bar on a small-bar tile is a slider: press on it and drag (a click anywhere else on the tile still mutes)
 function Mini-Slide($sender, $e) {
     $i = [int]$sender.Tag; $f = $script:S.faders[$i]; if (-not $f) { return }
     $c = $f.channel; $tr = $script:MiniUI[$i].track
@@ -3289,7 +3289,7 @@ function Make-Mini {
         [Windows.Controls.DockPanel]::SetDock($mb, 'Right'); $null = $foot.Children.Add($mb); $null = $foot.Children.Add($pct)
         $pct.VerticalAlignment = 'Center'
         $null = $tile.Children.Add($name); $null = $tile.Children.Add($grab); $null = $tile.Children.Add($foot)
-        $cell.ToolTip = 'Drag the colour bar or scroll to change this fader. The small speaker button mutes it (so does a click on the name).'
+        $cell.ToolTip = 'Drag the color bar or scroll to change this fader. The small speaker button mutes it (so does a click on the name).'
         $cell.Add_MouseWheel({ param($s, $e) Mini-Wheel $s $e })
         $cell.Add_MouseLeftButtonDown({ param($s, $e) $e.Handled = $true })    # a click on a fader mutes it; it does not drag the bar
         $cell.Add_MouseLeftButtonUp({ param($s, $e) Toggle-FaderMute ([int]$s.Tag); $e.Handled = $true })

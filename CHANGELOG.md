@@ -1,5 +1,10 @@
 # What's new
 
+## 2026-12-03: NerdyTeK GoXLR 0.8.8
+
+- **American spelling on screen:** every label, tooltip and message now uses American spelling.
+- Nothing else changed. Your settings are kept.
+
 ## 2026-12-03: NerdyTeK GoXLR 0.8.7
 
 - **Stays on top everywhere:** when the small bar follows the NerdyTeK Music bar to another screen or over another window, it now puts itself back on top. Before, it could end up hidden behind a browser.
