@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.2'
+$Version = '0.8.3'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -382,7 +382,7 @@ $ReportUrl = 'https://github.com/NerdyTeK/NerdyTeK-GoXLR/issues/new'
 # Everything that does something by itself starts OFF.
 $Cfg = [ordered]@{
     theme = 'horde'; uiVersion = 0; live = $false; port = 14564; onTop = $false; page = 'Mixer'; scenes = @(); mini = $false; miniX = -1; miniY = -1
-    startSmall = $true; link = $true; winW = 0; winH = 0; winX = -1; winY = -1; tray = $true; closeToTray = $false; hotkeys = $false; overlay = $true; startup = $false; reactMute = $true; reactFader = $true
+    startSmall = $true; miniFade = $true; link = $true; winW = 0; winH = 0; winX = -1; winY = -1; tray = $true; closeToTray = $false; hotkeys = $false; overlay = $true; startup = $false; reactMute = $true; reactFader = $true
     autoScenes = $false; gameRules = @(); noGameScene = ''; looks = @()
 }
 if (Test-Path $CfgPath) {
@@ -3031,6 +3031,9 @@ function Build-Settings {
     $x = New-Switch 'Open small (the little panel first, the full window when I ask)' 'On: starting NerdyTeK GoXLR shows the small panel. Its arrow button opens this full window.'; $x.IsChecked = [bool]$Cfg.startSmall
     $x.Add_Click({ param($s, $e) $Cfg.startSmall = [bool]$s.IsChecked; Save-Cfg })
     Add $sp $x | Out-Null
+    $x = New-Switch 'Fade the small panel when my mouse is not on it' 'Like the NerdyTeK Music bar: see-through until you point at it. If Music is installed it uses the same amount of fade.'; $x.IsChecked = [bool]$Cfg.miniFade
+    $x.Add_Click({ param($s, $e) $Cfg.miniFade = [bool]$s.IsChecked; Save-Cfg; Fade-Mini })
+    Add $sp $x | Out-Null
     $x = New-Switch 'Keep this window on top' 'Keeps NerdyTeK GoXLR above other windows.'; $x.IsChecked = [bool]$Cfg.onTop
     $x.Add_Click({ param($s, $e) $Cfg.onTop = [bool]$s.IsChecked; $Win.Topmost = $Cfg.onTop; Save-Cfg })
     Add $sp $x | Out-Null
@@ -3231,11 +3234,31 @@ function Make-Mini {
         if ([int]$Cfg.miniX -ge 0) { $s.Left = [int]$Cfg.miniX; $s.Top = [int]$Cfg.miniY }
         else { $s.Left = $wa.Left + ($wa.Width - $s.ActualWidth) / 2; $s.Top = $wa.Bottom - $s.ActualHeight - 12 }
     })
+    # like the NerdyTeK Music bar: see-through until the mouse is on it
+    $o.Add_MouseEnter({ if ($script:Mini) { $script:Mini.Opacity = 1.0 } })
+    $o.Add_MouseLeave({ Fade-Mini })
     $script:Mini = $o
     $script:MiniCard = $card; $script:MiniDot = $dot; $script:MiniMic = $mic; $script:MiniGrip = $grip
 }
+# How see-through the small bar is while the mouse is away. Uses the Music bar's own setting when Music is installed, so the two match.
+function Mini-IdleOpacity {
+    if (-not $Cfg.miniFade) { return 1.0 }
+    $v = 0.6
+    try {
+        if (Test-Path $MusicCfgPath) {
+            $m = Get-Content -Path $MusicCfgPath -Raw | ConvertFrom-Json
+            if ($null -ne $m.idleOpacity) { $v = [double]$m.idleOpacity }
+        }
+    } catch { }
+    if ($v -lt 0.3) { $v = 0.3 }; if ($v -gt 1.0) { $v = 1.0 }
+    return $v
+}
+function Fade-Mini {
+    if (-not $script:Mini) { return }
+    try { $script:Mini.Opacity = $(if ($script:Mini.IsMouseOver) { 1.0 } else { Mini-IdleOpacity }) } catch { }
+}
 function Show-Mini {
-    try { Make-Mini; $Cfg.mini = $true; Save-Cfg; Paint-Mini; $script:Mini.Show() } catch { Log "mini bar: $_" }
+    try { Make-Mini; $Cfg.mini = $true; Save-Cfg; Paint-Mini; $script:Mini.Show(); Fade-Mini } catch { Log "mini bar: $_" }
 }
 function Hide-Mini { $Cfg.mini = $false; Save-Cfg; if ($script:Mini) { $script:Mini.Hide() } }
 function Toggle-Mini { if ($script:Mini -and $script:Mini.IsVisible) { Hide-Mini } else { Show-Mini } }
