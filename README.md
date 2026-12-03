@@ -11,6 +11,8 @@
 
 ## What it does
 
+> **Want both apps?** NerdyTeK Music and NerdyTeK GoXLR come together in one download: [NerdyTeK Apps](https://github.com/NerdyTeK/NerdyTeK-Apps/releases/latest). Each works alone, and they link when both are running.
+
 - **A small bar:** four fader tiles (name, a bar in the fader's own colour, its level) and a mic button. Scroll the mouse wheel on a fader to change it, click it to mute. It floats on top of games that run in Borderless or Windowed Fullscreen and never takes the keyboard away from the game.
 - **A big window, one click away:**
   - **Mixer:** the four faders, the cough button and every channel's volume. A gear on each fader changes what it controls, what its mute button mutes and the name on its screen.
