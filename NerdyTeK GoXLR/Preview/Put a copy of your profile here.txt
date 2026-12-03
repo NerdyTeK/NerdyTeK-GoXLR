@@ -1,0 +1,3 @@
+Put a COPY of your GoXLR profile here (a .goxlr file from Documents\GoXLR\Profiles),
+and a copy of your mic profile (a .goxlrMicProfile from Documents\GoXLR\MicProfiles) if you want the Mic page filled in.
+Copy them, never move the originals. The app only reads these copies.

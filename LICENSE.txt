@@ -1,0 +1,10 @@
+NerdyTeK GoXLR
+Copyright (c) 2026 TeK (NerdyTeK). All rights reserved.
+
+You may download, install and use this app for free, and share the original, unchanged zip file.
+You may not sell it, or publish changed copies of it or of its code as your own, without written
+permission from the author.
+
+GoXLR and TC-Helicon are the trademarks of their owner. GoXLR Utility is a separate open-source project
+by its own authors. NerdyTeK GoXLR is made by a GoXLR user and is not made, supported or endorsed by
+any of them.
