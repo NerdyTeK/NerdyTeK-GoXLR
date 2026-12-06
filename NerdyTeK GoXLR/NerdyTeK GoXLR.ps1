@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.8'
+$Version = '0.8.9'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -37,6 +37,10 @@ try { $got = $Mutex.WaitOne(1500) } catch [System.Threading.AbandonedMutexExcept
 # a second start asks the open copy to come forward (a named signal: nothing is closed, nothing is forced)
 $ShowSignal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::AutoReset, 'NerdyTeK.GoXLR.Show')
 if (-not $got) { Log 'already open: asked that copy to show its window'; $null = $ShowSignal.Set(); return }
+# (0.8.9) "Switch to NerdyTeK GoXLR" / "Go back" ask an open copy to close itself (it saves and closes the normal
+# way) before they change the Live setting, then start it fresh. A named signal: nothing is ever force-closed.
+$CloseSignal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::AutoReset, 'NerdyTeK.GoXLR.Close')
+$null = $CloseSignal.Reset()      # a request left over from before this copy started is not for this copy
 
 # --- the bits of Windows that PowerShell cannot reach on its own -------------------------------------------
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
@@ -393,16 +397,36 @@ $Cfg = [ordered]@{
     startSmall = $true; miniFade = $true; link = $true; winW = 0; winH = 0; winX = -1; winY = -1; tray = $true; closeToTray = $false; hotkeys = $false; overlay = $true; startup = $false; reactMute = $true; reactFader = $true
     autoScenes = $false; gameRules = @(); noGameScene = ''; looks = @()
 }
+# (0.8.9) Settings are written to a temp file first and then swapped in, so a crash or a full disk can never leave a
+# half-written goxlr.json (your scenes, game rules and looks live in it). The swap is tried again if another
+# program is reading the file at that moment.
+function Write-SafeFile([string]$path, [string]$text) {
+    $tmp = "$path.tmp"
+    [IO.File]::WriteAllText($tmp, $text, (New-Object Text.UTF8Encoding($true)))
+    for ($i = 0; $i -lt 10; $i++) {
+        try {
+            if ([IO.File]::Exists($path)) { [IO.File]::Replace($tmp, $path, [NullString]::Value) } else { [IO.File]::Move($tmp, $path) }
+            return
+        } catch { if ($i -eq 9) { throw }; Start-Sleep -Milliseconds 30 }
+    }
+}
+# A settings file that cannot be read is kept as goxlr.json.bad-<date> before anything else is saved, so your
+# scenes and looks are never lost to a damaged file: they can still be copied back by hand.
+function Keep-BadFile([string]$path) {
+    try { $bad = '{0}.bad-{1:yyyyMMdd-HHmmss}' -f $path, (Get-Date); Copy-Item -LiteralPath $path -Destination $bad; Log "kept the unreadable settings file as $bad" }
+    catch { Log "could not keep the unreadable settings file: $_" }
+}
 if (Test-Path $CfgPath) {
     try {
         $j = Get-Content -Path $CfgPath -Raw | ConvertFrom-Json
+        if ($null -eq $j -or $j -isnot [System.Management.Automation.PSCustomObject]) { throw 'the file is empty or not settings' }
         foreach ($p in $j.PSObject.Properties) { if ($Cfg.Contains($p.Name)) { $Cfg[$p.Name] = $p.Value } }
-    } catch { Log "settings unreadable, using defaults: $_" }
+    } catch { Log "settings unreadable, using defaults: $_"; Keep-BadFile $CfgPath }
 }
 $Cfg.scenes = @($Cfg.scenes | Where-Object { $_ })
 $Cfg.gameRules = @($Cfg.gameRules | Where-Object { $_ })
 $Cfg.looks = @($Cfg.looks | Where-Object { $_ })
-function Save-Cfg { try { ($Cfg | ConvertTo-Json -Depth 10) | Set-Content -Path $CfgPath -Encoding UTF8 } catch { Log "settings not saved: $_" } }
+function Save-Cfg { try { Write-SafeFile $CfgPath ($Cfg | ConvertTo-Json -Depth 10) } catch { Log "settings not saved: $_" } }
 
 # --- names ---------------------------------------------------------------------------------------------
 # looks (0.4): soft glass colors
@@ -3104,6 +3128,24 @@ function Set-Live([bool]$on) {
     else { $script:NextTry = [DateTime]::MinValue; $script:LiveAsked = $true; Poll-Live; Say 'Live is on. Looking for GoXLR Utility...' }
     Paint-Header
 }
+# (0.8.9) when this window is brought forward by a second start, Live is read from goxlr.json again: the switch
+# scripts write it there, and an open window must not keep showing (or later save back) the old setting.
+# No question is asked here: the switch script already asked you.
+function Reload-Live {
+    try {
+        if (-not (Test-Path $CfgPath)) { return }
+        $j = Get-Content -Path $CfgPath -Raw | ConvertFrom-Json
+        if ($null -eq $j -or $null -eq $j.PSObject.Properties['live']) { return }
+        $on = [bool]$j.live
+        if ($on -eq [bool]$Cfg.live) { return }
+        Log "Live changed in goxlr.json while open: now $on"
+        $Cfg.live = $on
+        $Net.live = $on
+        if (-not $on) { Clear-Sends; Drop-Live; Say 'Live is off. Preview only: nothing here can change your sound.' }
+        else { $script:NextTry = [DateTime]::MinValue; $script:LiveAsked = $true; Poll-Live; Say 'Live is on. Looking for GoXLR Utility...' }
+        Paint-Header
+    } catch { Log "could not re-read Live: $_" }
+}
 function Set-Startup([bool]$on) {
     $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'NerdyTeK GoXLR.lnk'
     try {
@@ -3488,7 +3530,8 @@ $Tick = New-Object Windows.Threading.DispatcherTimer
 $Tick.Interval = [TimeSpan]::FromMilliseconds(80)
 $Tick.Add_Tick({
     try {
-        if ($ShowSignal.WaitOne(0)) { Show-Main }      # started a second time: come forward
+        if ($CloseSignal.WaitOne(0)) { Log 'asked to close by the switch script'; Quit-App; return }
+        if ($ShowSignal.WaitOne(0)) { Reload-Live; Show-Main }      # started a second time: come forward
         Read-Net
         try { Flow-Tick } catch { }
         try { Sync-Windows } catch { Log "windows sync: $_" }

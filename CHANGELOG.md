@@ -1,5 +1,11 @@
 # What's new
 
+## 2026-12-06: NerdyTeK GoXLR 0.8.9
+
+- **Your settings can't be lost to a crash:** settings are saved to a temp file first and then swapped in. If the file is ever damaged, it's kept as a copy instead of being overwritten, so your scenes, game rules and saved looks are safe.
+- **Opening it again while it's open** brings the open window forward, and it now re-reads the Live setting when it does.
+- Your settings are kept.
+
 ## 2026-12-03: NerdyTeK GoXLR 0.8.8
 
 - **American spelling on screen:** every label, tooltip and message now uses American spelling.
