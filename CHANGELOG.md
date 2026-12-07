@@ -1,5 +1,12 @@
 # What's new
 
+## 2026-12-07: NerdyTeK GoXLR 0.8.10
+
+- **Much less memory:** it now hands back memory it isn't using, so it sits around 100 MB instead of about 280 MB.
+- **The Windows page doesn't stall:** program names are looked up once and remembered, instead of every 2 seconds.
+- **The big window's X can't be hidden:** while you use the big window it sits above the small bars.
+- Your settings are kept.
+
 ## 2026-12-06: NerdyTeK GoXLR 0.8.9
 
 - **Your settings can't be lost to a crash:** settings are saved to a temp file first and then swapped in. If the file is ever damaged, it's kept as a copy instead of being overwritten, so your scenes, game rules and saved looks are safe.

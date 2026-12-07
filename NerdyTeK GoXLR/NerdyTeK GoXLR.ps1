@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.9'
+$Version = '0.8.10'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -49,6 +49,11 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 public static class NtGxWin {
+    // (perf) hand back to Windows the memory this app is holding but not using. Windows does the same by itself
+    // when a game needs memory; this just does it before anyone has to ask.
+    [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr h);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    public static void Trim() { try { EmptyWorkingSet(GetCurrentProcess()); } catch { } }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
     // a window the mouse goes straight through, that never takes focus and is not on the taskbar
@@ -215,6 +220,7 @@ namespace NtGxSound {
     public static class Sound {
         public static string Error = "";
         static Guid ctx = Guid.Empty;
+        static Dictionary<int, string[]> names = new Dictionary<int, string[]>();
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant v);
 
         static string NameOf(IMMDevice d) {
@@ -292,6 +298,7 @@ namespace NtGxSound {
         // every program that has a volume in Windows right now, one line per program per playback device
         public static List<App> Apps() {
             List<App> list = new List<App>();
+            Dictionary<int, bool> seen = new Dictionary<int, bool>();
             try {
                 Walk(delegate(IMMDevice dev, IAudioSessionControl2 ctl, uint pid) {
                     int state; if (ctl.GetState(out state) != 0) state = 0;
@@ -304,17 +311,30 @@ namespace NtGxSound {
                     x.DeviceId = id; x.Device = NameOf(dev); x.Pid = (int)pid; x.Playing = state == 1;
                     if (pid == 0) x.Name = "System sounds";
                     else {
-                        try {
-                            Process pr = Process.GetProcessById((int)pid);
-                            x.Exe = pr.ProcessName; x.Name = pr.ProcessName;
-                            // the program's proper name, when Windows lets us read it
-                            try { string d = pr.MainModule.FileVersionInfo.FileDescription; if (d != null && d.Trim().Length > 1) x.Name = d.Trim(); } catch { }
-                        } catch { x.Name = "Program " + pid; }
+                        // (0.8.10) looked up once per program, then remembered: asking Windows for a program's name reads the whole
+                        // process list, and doing it for every entry every 2 s froze the window for a moment each time
+                        string[] nm;
+                        if (!names.TryGetValue((int)pid, out nm)) {
+                            nm = new string[] { "", "Program " + pid };
+                            try {
+                                Process pr = Process.GetProcessById((int)pid);
+                                nm[0] = pr.ProcessName; nm[1] = pr.ProcessName;
+                                // the program's proper name, when Windows lets us read it
+                                try { string d = pr.MainModule.FileVersionInfo.FileDescription; if (d != null && d.Trim().Length > 1) nm[1] = d.Trim(); } catch { }
+                            } catch { }
+                            names[(int)pid] = nm;
+                        }
+                        seen[(int)pid] = true;
+                        x.Exe = nm[0]; x.Name = nm[1];
                     }
                     float lv; if (vol.GetMasterVolume(out lv) == 0) x.Volume = (int)Math.Round(lv * 100);
                     int m; if (vol.GetMute(out m) == 0) x.Muted = m != 0;
                     list.Add(x);
                 });
+                // forget programs that have gone, so a new program that gets an old number is looked up again
+                List<int> gone = new List<int>();
+                foreach (int k in names.Keys) { if (!seen.ContainsKey(k)) gone.Add(k); }
+                foreach (int k in gone) names.Remove(k);
                 Error = "";
             } catch (Exception ex) { Error = ex.Message; }
             return list;
@@ -3522,6 +3542,28 @@ $Win.Add_Closing({ param($s, $e)
     if ($Cfg.closeToTray -and $Cfg.tray) { $e.Cancel = $true; $Win.Hide(); Say 'Still running by the clock.' }
 })
 
+# (perf) the big window comes up above the small bars while you use it, so a bar can never sit over its X or
+# its buttons. When you click away it goes back to how Settings has it (on top or not).
+$Win.Add_Activated({ try { $Win.Topmost = $true } catch { } })
+$Win.Add_Deactivated({ try { $Win.Topmost = [bool]$Cfg.onTop } catch { } })
+
+# (perf) the app needs about 70-100 MB to run, but .NET keeps every bit of memory it has ever touched until it is
+# asked to tidy up, so it used to sit at 280-400 MB. 20 s after it starts, and then every 2 minutes when it has
+# grown past 150 MB again: tidy up and hand back what is not in use. Never while a mouse button is down.
+$script:MemAt = (Get-Date).AddSeconds(20); $script:MemFirst = $true
+function Free-Memory {
+    if ((Get-Date) -lt $script:MemAt) { return }
+    $script:MemAt = (Get-Date).AddMinutes(2)
+    if ([Windows.Input.Mouse]::LeftButton -eq 'Pressed') { $script:MemAt = (Get-Date).AddSeconds(10); return }
+    try {
+        if (-not $script:MemFirst -and [Diagnostics.Process]::GetCurrentProcess().WorkingSet64 -lt 150MB) { return }
+        $script:MemFirst = $false
+        [Runtime.GCSettings]::LargeObjectHeapCompactionMode = 'CompactOnce'
+        [GC]::Collect()
+        [NtGxWin]::Trim()
+    } catch { }
+}
+
 # --- timers --------------------------------------------------------------------------------------------
 $script:FastUntil = [DateTime]::MinValue
 $script:LastPoll = [DateTime]::MinValue
@@ -3538,6 +3580,7 @@ $Tick.Add_Tick({
         try { Sync-Levels } catch { }
         try { Sync-Link } catch { }
         try { Keep-MiniOnTop } catch { }
+        Free-Memory
         if (((Get-Date) - $script:MusicAt).TotalSeconds -ge 3) { $script:MusicAt = Get-Date; try { Sync-MusicLook } catch { Log "music look: $_" } }
         # send slider moves at most every 80 ms
         if ($script:PendingVol.Count -gt 0) {
