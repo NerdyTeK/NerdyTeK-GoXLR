@@ -1,5 +1,10 @@
 # What's new
 
+## 2026-12-14: NerdyTeK GoXLR 0.8.11
+
+- **The small bar remembers your second screen:** a small bar left on a screen to the left of (or above) your main one used to jump back to the main screen every time the app started. It now stays where you put it.
+- Your settings are kept.
+
 ## 2026-12-07: NerdyTeK GoXLR 0.8.10
 
 - **Much less memory:** it now hands back memory it isn't using, so it sits around 100 MB instead of about 280 MB.
