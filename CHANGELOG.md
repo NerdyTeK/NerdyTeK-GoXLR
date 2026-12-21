@@ -1,5 +1,15 @@
 # What's new
 
+## 2026-12-21: NerdyTeK GoXLR 0.8.12
+
+- **Clearer mic mute:** the red edge and the "MIC MUTED" sign now mean your mic is muted to everything. A mute to only some outputs (for example stream only) shows amber, with a "!" on the small bar, so you can tell the two apart.
+- Mute buttons wait for GoXLR Utility to confirm a change and show "Pending" until it does.
+- Scenes remember exactly how each fader was muted and put it back the same way. If a fader controls a different channel than when you saved the scene, the scene is skipped and the app tells you why.
+- Preview can never line up anything to send to your GoXLR.
+- Loading or saving a profile now says "requested", and checks that nothing changed while the question was open.
+- With Live on and GoXLR Utility closed, your game scene no longer runs again every few seconds, and Undo is kept.
+- Your settings are kept.
+
 ## 2026-12-14: NerdyTeK GoXLR 0.8.11
 
 - **The small bar remembers your second screen:** a small bar left on a screen to the left of (or above) your main one used to jump back to the main screen every time the app started. It now stays where you put it.

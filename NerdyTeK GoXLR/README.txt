@@ -52,7 +52,9 @@ THE SMALL BAR
   Fader tiles          Name, a bar in the fader's own color, its level, and a small speaker button.
                        Drag the color bar to set the fader, or scroll the mouse wheel on the tile
                        (2% a notch, 5% when you spin it fast). The speaker button mutes or unmutes.
-  Mic icon             Plain = your mic is on. Red and crossed out = muted. Click to switch.
+  Mic icon             Plain = your mic is on. Red and crossed out = muted to everything.
+                       Amber with a ! = muted to only some outputs (for example stream only).
+                       Click to switch.
   Link icon            Only there while NerdyTeK Music is running. Click to unlink this bar from the
                        Music bar, or to link it again. Dragging this bar away also unlinks it.
   Arrows icon          More: opens the big window.
@@ -84,8 +86,9 @@ LOOKS
   "Same as NerdyTeK Music" follows whatever look and color NerdyTeK Music is set to. Then the eight
   NerdyTeK looks, nine louder ones, Rainbow (the color slowly flows), My GoXLR (takes the color of your
   GoXLR's lights), and six soft glass looks.
-  Colors that react: the edge turns red while your mic is muted, and the color follows the fader you
-  are moving. Both are on-screen only and can be switched off.
+  Colors that react: the edge turns red while your mic is muted to everything, and the color follows
+  the fader you are moving. A mute to only some outputs (for example stream only) shows amber
+  instead. Both are on-screen only and can be switched off.
 
 
 USING IT WITH NerdyTeK Music

@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.11'
+$Version = '0.8.12'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -740,6 +740,7 @@ function Safe-Preview {
 # --- Live: GoXLR Utility on this PC only ---------------------------------------------------------------
 $script:Connected = $false
 $script:Serial = ''
+$script:SessionId = 0
 $script:NextTry = [DateTime]::MinValue
 $script:LastSig = ''
 $script:LastVolSend = [DateTime]::MinValue
@@ -818,8 +819,11 @@ function Start-Net {
 
 # EVERY change goes through here, so Preview can never send anything. (The helper checks Live again before
 # each send, and drops what is waiting when Live is switched off.)
+function Can-SendLive {
+    return ($Cfg.live -and $script:Connected -and $script:Serial -and $script:S.source -eq 'live')
+}
 function Send-Command($cmd) {
-    if (-not ($Cfg.live -and $script:Connected -and $script:Serial)) { return }
+    if (-not (Can-SendLive)) { return }
     $Net.sends.Enqueue((@{ Command = @($script:Serial, $cmd) } | ConvertTo-Json -Depth 12 -Compress))
     $script:FastUntil = (Get-Date).AddSeconds(3)
     # anything that is not a plain volume move: check the GoXLR's full answer for the next few seconds
@@ -838,7 +842,9 @@ function Convert-Live($ms, $files) {
         $l = $Letters[$i]; $f = $st.faders[$i]; $fs = $ms.fader_status.$l
         if ($fs) {
             $f.channel = [string]$fs.channel; $f.mute_fn = [string]$fs.mute_type
-            $f.muted = ([string]$fs.mute_state -ne 'Unmuted')
+            $f.mute_state = [string]$fs.mute_state
+            $f.reported_target = $f.mute_fn
+            $f.muted = ($f.mute_state -in @('MutedToX','MutedToAll'))
             if ($fs.scribble) { $f.text = [string]$fs.scribble.bottom_text }
         }
         $fl = $ms.lighting.faders.$l
@@ -868,7 +874,13 @@ function Convert-Live($ms, $files) {
     }
     foreach ($in in $Inputs.Keys) { foreach ($o in $Outputs.Keys) { $st.router[$in][$o] = [bool]$ms.router.$in.$o } }
     $cb = $ms.cough_button
-    if ($cb) { $st.cough.is_toggle = [bool]$cb.is_toggle; $st.cough.mute_fn = [string]$cb.mute_type; $st.cough.muted = ([string]$cb.state -ne 'Unmuted') }
+    if ($cb) {
+        $st.cough.is_toggle = [bool]$cb.is_toggle
+        $st.cough.mute_fn = [string]$cb.mute_type
+        $st.cough.reported_target = $st.cough.mute_fn
+        $st.cough.mute_state = [string]$cb.state
+        $st.cough.muted = ($st.cough.mute_state -in @('MutedToX','MutedToAll'))
+    }
     $mic = $ms.mic_status
     if ($mic) {
         $st.mic.type = [string]$mic.mic_type
@@ -935,11 +947,13 @@ function Use-Status($r, [string]$err, [string]$rest = '') {
         $status = $r.Status
         $first = @($status.mixers.PSObject.Properties)[0]
         if (-not $first) { throw 'GoXLR Utility is running but no GoXLR is plugged in' }
+        if ($script:Connected -and $script:Serial -ne $first.Name) { Drop-Live }
+        if (-not $script:Connected) { Reset-LiveEdits }
         $script:Serial = $first.Name
         $Net.serial = $script:Serial
         # (0.5.4) the quick path: nothing but volumes changed since last time, and no setting of ours is still
         # on its way -> just move the sliders. No rebuilding the whole picture, no repainting eight pages.
-        if ($script:Connected -and $script:S.source -eq 'live' -and $rest -and $rest -eq $script:LastRest -and ((Get-Date) -gt $script:FullUntil -or ((Get-Date) - $script:LastFull).TotalMilliseconds -lt 600)) {
+        if ($script:Connected -and $script:S.source -eq 'live' -and $rest -and $rest -eq $script:LastRest -and -not $script:HoldMute.Count -and ((Get-Date) -gt $script:FullUntil -or ((Get-Date) - $script:LastFull).TotalMilliseconds -lt 600)) {
             $now = Get-Date; $moved = $false
             foreach ($c in $Channels.Keys) {
                 if ($script:Hold.ContainsKey($c)) { if ($script:Hold[$c] -gt $now) { continue }; $script:Hold.Remove($c) }
@@ -978,23 +992,42 @@ function Use-Status($r, [string]$err, [string]$rest = '') {
         $script:NextTry = (Get-Date).AddSeconds(3)
     }
 }
+function Reset-LiveEdits {
+    $script:PendingVol = @{}; $script:PendingEdit = @{}
+    $script:Hold = @{}; $script:HoldEdit = @{}; $script:HoldMute = @{}
+    $script:Undo = $null; $script:LightUndo = $null
+    $script:LastRule = $null
+    $script:SessionId++
+}
 function Drop-Live {
     $was = $script:Connected
+    # (Dec 21) only a real lost connection starts a new session; a failed retry while Utility is closed must not
+    # clear Undo or re-run the game scene every 3 seconds
+    if ($was) { Reset-LiveEdits }
     $script:Connected = $false; $script:Serial = ''; $script:LastSig = ''; $script:LastRest = ''
     $Net.serial = ''; Clear-Sends
-    if ($was -or $script:S.source -ne 'preview') { $script:S = Safe-Preview; Paint-All }
+    if ($was -or $script:S.source -ne 'preview') {
+        $script:S = Safe-Preview
+        $script:Opening = Snapshot 'Preview'
+        Paint-All
+    }
 }
 
 # while you drag a slider, the GoXLR's own updates for it are ignored for a moment (the motor faders bounce)
 $script:Hold = @{}
 $script:HoldEdit = @{}
-$script:HoldMute = @{}       # 'cough' or a fader letter -> until when our own click wins
+$script:HoldMute = @{}  # desired state held briefly until Utility confirms it
 function Keep-Held($new) {
     $now = Get-Date
     foreach ($k in @($script:HoldMute.Keys)) {
-        if ($script:HoldMute[$k] -le $now) { $script:HoldMute.Remove($k); continue }
-        if ($k -eq 'cough') { $new.cough.muted = [bool]$script:S.cough.muted }
-        else { $nf = Fader-Of $new $k; $of = Fader-Of $script:S $k; if ($nf -and $of) { $nf.muted = [bool]$of.muted } }
+        $pending = $script:HoldMute[$k]
+        $nf = if ($k -eq 'cough') { $new.cough } else { Fader-Of $new $k }
+        if (-not $nf -or $pending.until -le $now -or $nf.mute_state -eq $pending.state) {
+            $script:HoldMute.Remove($k)
+            $script:LastSig = ''
+        } else {
+            $nf.muted = ($pending.state -ne 'Unmuted')
+        }
     }
     foreach ($c in @($script:Hold.Keys)) { if ($script:Hold[$c] -gt $now) { $new.volumes[$c] = $script:S.volumes[$c] } else { $script:Hold.Remove($c) } }
     foreach ($k in @($script:HoldEdit.Keys)) { if ($script:HoldEdit[$k] -gt $now) { Set-Value $new $k (Get-Value $script:S $k) } else { $script:HoldEdit.Remove($k) } }
@@ -1764,7 +1797,7 @@ function On-EditSlider($s) {
     if ($v -eq (Get-Value $script:S $key)) { return }
     Set-Value $script:S $key $v
     $script:HoldEdit[$key] = (Get-Date).AddMilliseconds(1500)
-    $script:PendingEdit[$key] = $v
+    if (Can-SendLive) { $script:PendingEdit[$key] = $v }
     $script:Edits[$key].label.Text = Fmt $key $v
     if ($key -match '^mic\.eq') { Paint-EqCurve }
 }
@@ -1901,7 +1934,7 @@ function On-Volume($s) {
     if ($v -eq $script:S.volumes[$c]) { return }
     $script:S.volumes[$c] = $v
     $script:Hold[$c] = (Get-Date).AddMilliseconds(900)
-    $script:PendingVol[$c] = $v
+    if (Can-SendLive) { $script:PendingVol[$c] = $v }
     foreach ($tf in $script:S.faders) { if ($tf.channel -eq $c -and (Bright-Enough ([string]$tf.colour))) { $script:TouchColour = [string]$tf.colour; $script:TouchUntil = (Get-Date).AddMilliseconds(1500) } }
     Paint-OneVolume $c
     if (Is-Preview) { Say "Preview: $($Channels[$c]) set to $(Pct $v)% on screen only. Your GoXLR isn't touched." }
@@ -2041,15 +2074,21 @@ function Paint-Mixer {
         $ui.name.Text = $(if ($f.text) { $f.text } else { $Channels[$f.channel] })
         $ui.sub.Text = "Fader $($f.letter)  ·  $($Channels[$f.channel])"
         $ui.slider.ToolTip = "Fader $($f.letter): $($Channels[$f.channel]) volume. Drag, click anywhere on the bar, or scroll the mouse wheel over it. In Live the real fader on your GoXLR moves with it."
-        $ui.mute.Content = $(if ($f.muted) { 'Muted' } else { 'Mute' })
-        $ui.mute.ToolTip = "Mutes $($MuteWords[$f.mute_fn]) for $($Channels[$f.channel]). Click again to unmute."
-        if ($f.muted) { $ui.mute.Background = Brush '#FF453A' } else { $ui.mute.ClearValue($CtlBG) }
+        $scope = Get-MuteScope $f
+        $ui.mute.Content = $(switch ($scope) { 'Off' { 'Mute' } 'All' { 'Muted' } 'Pending' { 'Pending' } 'Unknown' { 'Check' } default { 'Partial' } })
+        $ui.mute.ToolTip = $(if ($scope -eq 'All') { 'Muted to every output.' } else { "Mute target: $($MuteWords[$f.mute_fn])" })
+        if ($scope -eq 'All') { $ui.mute.Background = Brush '#FF453A' }
+        elseif ($scope -ne 'Off') { $ui.mute.Background = Brush '#A35A00' }
+        else { $ui.mute.ClearValue($CtlBG) }
     }
     foreach ($c in $Channels.Keys) { $script:ChanUI[$c].tag.Text = $(if ($on[$c]) { "Fader $($on[$c])" } else { '' }) }
     $cb = $script:S.cough
     $script:CoughInfo.Text = "$(if ($cb.is_toggle) { 'Press to mute, press again to unmute' } else { 'Mutes while you hold it' }). Mutes your mic to $($MuteWords[$cb.mute_fn])."
-    $script:CoughBtn.Content = $(if ($cb.muted) { 'Mic muted' } else { 'Mic on' })
-    if ($cb.muted) { $script:CoughBtn.Background = Brush '#FF453A' } else { $script:CoughBtn.ClearValue($CtlBG) }
+    $scope = Get-MuteScope $cb
+    $script:CoughBtn.Content = Mute-Text $scope
+    if ($scope -eq 'All') { $script:CoughBtn.Background = Brush '#FF453A' }
+    elseif ($scope -ne 'Off') { $script:CoughBtn.Background = Brush '#A35A00' }
+    else { $script:CoughBtn.ClearValue($CtlBG) }
     $script:ProfileBtn.Content = "Profile: $($script:S.profile)  ▾"
     Paint-Volumes
     Paint-MicQuick
@@ -2084,35 +2123,86 @@ function Show-CoughSetup($target) {
     Paint-Edits
 }
 
+# Only Utility-confirmed scopes may light the red "all outputs" indicators.
+function Get-MuteState($control) {
+    if (Is-Preview) {
+        if ($control.mute_state -eq 'MutedToAll' -and $control.muted) { return 'MutedToAll' }
+        if ($control.muted) { return 'MutedToX' }
+        return 'Unmuted'
+    }
+    if ($control.mute_state -in @('Unmuted','MutedToX','MutedToAll')) { return $control.mute_state }
+    return 'Unknown'
+}
+function Get-MuteTarget($control) {
+    if (Is-Preview) { return $control.mute_fn }
+    return [string]$control.reported_target
+}
+function Get-MuteScope($control) {
+    $key = if ($control.letter) { [string]$control.letter } else { 'cough' }
+    if ($script:HoldMute.ContainsKey($key)) { return 'Pending' }
+    switch (Get-MuteState $control) {
+        'MutedToAll' { return 'All' }
+        'MutedToX' {
+            $target = Get-MuteTarget $control
+            if ($target -in $MuteOrder) { return $target }
+        }
+        'Unmuted' { return 'Off' }
+    }
+    return 'Unknown'
+}
+function Get-MicScope {
+    $scope = Get-MuteScope $script:S.cough
+    foreach ($f in $script:S.faders) {
+        if ($f.channel -ne 'Mic') { continue }
+        $part = Get-MuteScope $f
+        if ($part -eq 'Off' -or $part -eq $scope) { continue }
+        if ($scope -eq 'Off') { $scope = $part; continue }
+        if ('Pending' -in @($scope,$part)) { $scope = 'Pending' }
+        elseif ('All' -in @($scope,$part)) { $scope = 'All' }
+        elseif ('Unknown' -in @($scope,$part)) { $scope = 'Unknown' }
+        else { $scope = 'Multiple' }
+    }
+    return $scope
+}
+function Mute-Text([string]$scope) {
+    switch ($scope) {
+        'Off' { return 'Mic on' }
+        'All' { return 'Mic muted' }
+        'Pending' { return 'Mic pending' }
+        'Unknown' { return 'Mic unverified' }
+        'Multiple' { return 'Muted to multiple outputs. Check routing.' }
+        default { return "Muted to $($MuteWords[$scope])" }
+    }
+}
+function Mic-Muted { return ((Get-MicScope) -eq 'All' -and -not (Is-Preview)) }
+function Request-Mute($control, [string]$state) {
+    $control.muted = ($state -ne 'Unmuted')
+    if (Is-Preview) { $control.mute_state = $state; return }
+    $key = if ($control.letter) { [string]$control.letter } else { 'cough' }
+    $script:HoldMute[$key] = @{ state = $state; until = (Get-Date).AddMilliseconds(1500) }
+    if ($key -eq 'cough') { Send-Command @{ SetCoughMuteState = $state } }
+    else { Send-Command @{ SetFaderMuteState = @($key, $state) } }
+}
 function Toggle-FaderMute([int]$i) {
     $f = $script:S.faders[$i]
-    $f.muted = -not $f.muted
-    $script:HoldMute[[string]$f.letter] = (Get-Date).AddMilliseconds(1500)
-    $state = $(if (-not $f.muted) { 'Unmuted' } else { 'MutedToX' })
-    Send-Command @{ SetFaderMuteState = @($f.letter, $state) }
+    Request-Mute $f $(if ($f.muted) { 'Unmuted' } else { 'MutedToX' })
     Paint-Mixer; Paint-Overlay
-    Note-Preview "Fader $($f.letter) $(if ($f.muted) { 'muted' } else { 'unmuted' })"
+    Note-Preview "Fader $($f.letter) mute change requested"
 }
 function Toggle-Cough {
-    $cb = $script:S.cough; $cb.muted = -not $cb.muted
-    $script:HoldMute['cough'] = (Get-Date).AddMilliseconds(1500)
-    # (0.6.1) a normal press is always 'MutedToX' (muted to whatever the button is set to mute). 'MutedToAll' is the
-    # GoXLR's press-and-hold state, and it makes the button's light blink.
-    $state = $(if (-not $cb.muted) { 'Unmuted' } else { 'MutedToX' })
-    Send-Command @{ SetCoughMuteState = $state }
+    $cb = $script:S.cough
+    Request-Mute $cb $(if ($cb.muted) { 'Unmuted' } else { 'MutedToX' })
     Paint-Mixer; Paint-Overlay
-    Note-Preview "Mic $(if ($cb.muted) { 'muted' } else { 'on' })"
-}
-function Mic-Muted {
-    if ($script:S.cough.muted) { return $true }
-    foreach ($f in $script:S.faders) { if ($f.channel -eq 'Mic' -and $f.muted) { return $true } }
-    return $false
+    Note-Preview 'Cough button change requested'
 }
 function Paint-MicQuick {
-    $m = Mic-Muted
+    $scope = Get-MicScope
     Paint-Edge
-    $el.MicQuick.Content = $(if ($m) { 'Mic muted' } else { 'Mic on' })
-    if ($m) { $el.MicQuick.Background = Brush '#FF453A' } else { $el.MicQuick.ClearValue($CtlBG) }
+    $el.MicQuick.Content = $(if ($scope -in @('All','Off','Pending','Unknown')) { Mute-Text $scope } else { 'Partial mute' })
+    $el.MicQuick.ToolTip = "$(Mute-Text $scope). Click toggles only the cough button."
+    if (Mic-Muted) { $el.MicQuick.Background = Brush '#FF453A' }
+    elseif ($scope -ne 'Off') { $el.MicQuick.Background = Brush '#A35A00' }
+    else { $el.MicQuick.ClearValue($CtlBG) }
 }
 
 # profiles (Live only)
@@ -2128,19 +2218,25 @@ function Show-ProfileMenu {
     Show-Pop $script:ProfileBtn $sp
 }
 function Load-Profile([string]$name) {
-    if ($name -eq $script:S.profile) { return }
+    if (-not (Can-SendLive) -or $name -eq $script:S.profile) { return }
+    $session = $script:SessionId
     $ok = [Windows.MessageBox]::Show("Switch your GoXLR to the profile '$name'?`n`nYour faders, routing and lights change to that profile right away.", 'NerdyTeK GoXLR', 'YesNo', 'Question')
     if ($ok -ne 'Yes') { return }
+    if ($session -ne $script:SessionId -or -not (Can-SendLive)) { Say 'Connection changed. Choose the profile again.'; return }
     Send-Command @{ LoadProfile = @($name, $true) }
-    Say "Loaded profile $name."
+    Say "Requested profile $name. Check the active profile after Utility responds."
 }
 function Save-Profile {
-    if (Is-Preview) { Say 'Saving needs Live mode. In Preview nothing is saved anywhere and your files are never changed.'; return }
+    if (-not (Can-SendLive)) { Say 'Saving needs Live mode.'; return }
+    $session = $script:SessionId; $profile = $script:S.profile; $micProfile = $script:S.mic_profile
     $ok = [Windows.MessageBox]::Show("Save every change into your profile '$($script:S.profile)' and mic profile '$($script:S.mic_profile)'?`n`nThis is GoXLR Utility's copy. Your original files in Documents\GoXLR and the backup on your Desktop are not touched.", 'NerdyTeK GoXLR', 'YesNo', 'Question')
     if ($ok -ne 'Yes') { return }
+    if ($session -ne $script:SessionId -or -not (Can-SendLive) -or $profile -ne $script:S.profile -or $micProfile -ne $script:S.mic_profile) {
+        Say 'Connection or profile changed. Check the active profiles and try again.'; return
+    }
     Send-Command @{ SaveProfile = @() }
     Send-Command @{ SaveMicProfile = @() }
-    Say 'Saved to your profile.'
+    Say 'Requested both saves. Check the profiles in GoXLR Utility.'
 }
 
 # --- Routing page --------------------------------------------------------------------------------------
@@ -2570,11 +2666,39 @@ $script:Opening = $null
 function Snapshot([string]$name) {
     $v = [ordered]@{}; foreach ($c in $Channels.Keys) { $v[$c] = [int]$script:S.volumes[$c] }
     $r = [ordered]@{}; foreach ($in in $Inputs.Keys) { $r[$in] = [ordered]@{}; foreach ($o in $Outputs.Keys) { $r[$in][$o] = [bool]$script:S.router[$in][$o] } }
-    $m = [ordered]@{}; foreach ($f in $script:S.faders) { $m[$f.letter] = [bool]$f.muted }
-    return [ordered]@{ name = $name; volumes = $v; router = $r; mutes = $m; saved = (Get-Date).ToString('d MMM, h:mm tt') }
+    $m = [ordered]@{}; $states = [ordered]@{}
+    foreach ($f in $script:S.faders) {
+        $state = Get-MuteState $f
+        $m[$f.letter] = ($state -in @('MutedToX','MutedToAll'))
+        $states[$f.letter] = [ordered]@{ channel = $f.channel; state = $state; target = (Get-MuteTarget $f) }
+    }
+    return [ordered]@{ name = $name; volumes = $v; router = $r; mutes = $m; faderStates = $states; saved = (Get-Date).ToString('d MMM, h:mm tt') }
 }
 function Apply-Scene($sc, [string]$how = 'scene') {
+    # Validate every fader before changing any volume or route. Old scenes have boolean mutes only.
+    if ($script:HoldMute.Count) { Say 'Wait for the previous mute change before switching scenes.'; return }
+    $desired = @{}
+    foreach ($f in $script:S.faders) {
+        $letter = $f.letter
+        if ($sc.faderStates) {
+            $entry = $sc.faderStates.$letter
+            if (-not $entry -or $entry.channel -ne $f.channel -or
+                $entry.state -notin @('Unmuted','MutedToX','MutedToAll') -or
+                ($entry.state -eq 'MutedToX' -and ($entry.target -notin $MuteOrder -or $entry.target -ne (Get-MuteTarget $f)))) {
+                Say "Scene skipped. Check fader $letter assignment and mute destination."
+                return
+            }
+            $desired[$letter] = $entry.state
+        } else {
+            $v = $sc.mutes.$letter
+            if ($null -eq $v) { continue }
+            if (-not [bool]$v) { $desired[$letter] = 'Unmuted' }
+            elseif ((Get-MuteState $f) -eq 'Unmuted') { $desired[$letter] = 'MutedToX' }
+        }
+    }
     if ($how -eq 'scene') { $script:Undo = Snapshot 'Before' }
+    if ($how -eq 'undo') { $script:Undo = $null }
+    $script:PendingVol = @{}
     $sent = 0
     foreach ($c in $Channels.Keys) {
         $v = $sc.volumes.$c
@@ -2585,20 +2709,15 @@ function Apply-Scene($sc, [string]$how = 'scene') {
         if ($null -ne $v -and [bool]$v -ne [bool]$script:S.router[$in][$o]) { $script:S.router[$in][$o] = [bool]$v; Send-Command @{ SetRouter = @($in, $o, [bool]$v) }; $sent++ }
     } }
     foreach ($f in $script:S.faders) {
-        $v = $sc.mutes.($f.letter)
-        if ($null -ne $v -and [bool]$v -ne [bool]$f.muted) {
-            $f.muted = [bool]$v
-            $state = $(if (-not $f.muted) { 'Unmuted' } else { 'MutedToX' })
-            Send-Command @{ SetFaderMuteState = @($f.letter, $state) }; $sent++
+        $state = $desired[$f.letter]
+        if ($state -and $state -ne (Get-MuteState $f)) {
+            Request-Mute $f $state
+            $sent++
         }
     }
     Paint-All
-    $where = $(if (Is-Preview) { ' (on screen only, this is Preview)' } else { '' })
-    switch ($how) {
-        'undo'    { Say "Undone: back to how it was$where." }
-        'opening' { Say "Back to how it was when you opened the app${where}: $sent changes." }
-        default   { Say "Scene '$($sc.name)' on: $sent changes$where. Press Undo to go back." }
-    }
+    if (Is-Preview) { Say "Scene '$($sc.name)' in Preview. $sent changes on screen only." }
+    else { Say "Scene '$($sc.name)' requested. $sent changes sent for confirmation." }
 }
 function Build-Scenes {
     $h = $el.ScenesHost; $h.Children.Clear()
@@ -2614,7 +2733,7 @@ function Build-Scenes {
     Add $sp $row | Out-Null
     $w = New-Wrap; $w.Margin = Th 0 10 0 0
     $undo = New-Btn 'Undo last scene' 'Puts everything back to how it was before the last scene.'; $undo.Margin = Th 0 0 8 0
-    $undo.Add_Click({ if ($script:Undo) { $u = $script:Undo; $script:Undo = $null; Apply-Scene $u 'undo' } else { Say 'Nothing to undo yet.' } })
+    $undo.Add_Click({ if ($script:Undo) { Apply-Scene $script:Undo 'undo' } else { Say 'Nothing to undo yet.' } })
     $back = New-Btn 'Back to how it was when I opened' 'Puts volumes, routing and mutes back to how they were when this app opened (or when Live connected).'
     $back.Add_Click({ if ($script:Opening) { Apply-Scene $script:Opening 'opening' } })
     Add $w $undo | Out-Null; Add $w $back | Out-Null
@@ -2655,6 +2774,7 @@ function Build-Scenes {
     Add $h $card | Out-Null
 }
 function Save-Scene {
+    if ($script:HoldMute.Count) { Say 'Wait for Utility to confirm the mute change before saving.'; return }
     $name = $script:SceneName.Text.Trim()
     if (-not $name) { Say 'Give your scene a name first.'; return }
     $Cfg.scenes = @($Cfg.scenes | Where-Object { $_.name -ne $name }) + @(Snapshot $name)
@@ -2745,7 +2865,7 @@ function Add-Rule {
 # every few seconds: which listed program is running? (newest rule order wins)
 $script:LastRule = $null
 function Check-Games {
-    if (-not $Cfg.autoScenes) { return }
+    if (-not $Cfg.autoScenes -or $script:HoldMute.Count) { return }
     $hit = $null
     foreach ($ru in @($Cfg.gameRules)) { if (Get-Process -Name ([string]$ru.exe) -ErrorAction SilentlyContinue) { $hit = $ru; break } }
     $id = $(if ($hit) { [string]$hit.exe } else { '' })
@@ -2771,7 +2891,7 @@ $HelpItems = @(
     @{ head = 'The small bar' },
     @{ icon = 0xE700; name = 'Grip'; text = 'Drag here (or any empty spot) to move the bar. Double-click the bar to open the big window.' },
     @{ name = 'Fader tiles'; text = 'Your four faders: name, a bar in its GoXLR color, and its level. Scroll the mouse wheel on one to change it. Click it to mute or unmute.' },
-    @{ icon = 0xE720; name = 'Mic'; text = 'Your mic. Plain = on. Red and crossed out = muted. Click to switch. Same as the cough button on the GoXLR.' },
+    @{ icon = 0xE720; name = 'Mic'; text = 'Your mic. Plain = on. Red and crossed out = muted to everything. Amber with a ! = muted to only some outputs, for example stream only. Click to switch. Same as the cough button on the GoXLR.' },
     @{ icon = 0xE740; name = 'More'; text = 'Opens the big window with every setting.' },
     @{ icon = 0xE711; name = 'Close'; text = 'Hides the small bar while the big window is open. If the big window is closed, this closes the app. Your GoXLR keeps playing either way.' },
     @{ head = 'The big window' },
@@ -3060,7 +3180,7 @@ function Build-Settings {
     $card = New-Card
     $sp = New-Stack
     Add $sp (New-Title 'Colors that react' 'On screen only. Nothing here is sent to your GoXLR, and it never listens to your sound.') | Out-Null
-    $x = New-Switch 'Turn the edge of the window red while my mic is muted' 'So you can see at a glance that nobody hears you.'; $x.IsChecked = [bool]$Cfg.reactMute
+    $x = New-Switch 'Turn the edge red for a full mic mute' 'Only when Utility reports a mute to all outputs.'; $x.IsChecked = [bool]$Cfg.reactMute
     $x.Add_Click({ param($s, $e) $Cfg.reactMute = [bool]$s.IsChecked; Save-Cfg; Paint-Edge })
     Add $sp $x | Out-Null
     $x = New-Switch 'Take the color of the fader I am moving' 'Move a fader and the window glides to that fader''s color for a moment, then back.'; $x.IsChecked = [bool]$Cfg.reactFader
@@ -3090,7 +3210,7 @@ function Build-Settings {
     $x = New-Switch 'Closing the window keeps it by the clock' 'The X hides the window instead of closing it. Quit from the TeK icon.'; $x.IsChecked = [bool]$Cfg.closeToTray
     $x.Add_Click({ param($s, $e) $Cfg.closeToTray = [bool]$s.IsChecked; Save-Cfg })
     Add $sp $x | Out-Null
-    $x = New-Switch 'Show "MIC MUTED" on top of everything when my mic is muted (Live)' 'A small red tag at the top of your screen. Clicks go straight through it.'; $x.IsChecked = [bool]$Cfg.overlay
+    $x = New-Switch 'Show "MIC MUTED" on top of everything when my mic is fully muted (Live)' 'A small red tag at the top of your screen when your mic is muted to everything. Clicks go straight through it.'; $x.IsChecked = [bool]$Cfg.overlay
     $x.Add_Click({ param($s, $e) $Cfg.overlay = [bool]$s.IsChecked; Save-Cfg; Paint-Overlay })
     Add $sp $x | Out-Null
     $x = New-Switch 'Hotkeys: Ctrl+Alt+1 to 9 for scenes, Ctrl+Alt+M to mute my mic' 'Work even while you are in a game. Off by default so they never clash with Discord, OBS or your games.'; $x.IsChecked = [bool]$Cfg.hotkeys
@@ -3270,7 +3390,7 @@ function Mini-Wheel($sender, $e) {
     if ($v -eq $script:S.volumes[$c]) { return }
     $script:S.volumes[$c] = $v
     $script:Hold[$c] = (Get-Date).AddMilliseconds(900)
-    $script:PendingVol[$c] = $v
+    if (Can-SendLive) { $script:PendingVol[$c] = $v }
     Paint-Volumes
     if (Is-Preview) { Say "Preview: $($Channels[$c]) set to $(Pct $v)% on screen only. Your GoXLR isn't touched." }
 }
@@ -3285,7 +3405,7 @@ function Mini-Slide($sender, $e) {
     if ($v -eq $script:S.volumes[$c]) { return }
     $script:S.volumes[$c] = $v
     $script:Hold[$c] = (Get-Date).AddMilliseconds(900)
-    $script:PendingVol[$c] = $v
+    if (Can-SendLive) { $script:PendingVol[$c] = $v }
     Paint-Volumes
     if (Is-Preview) { Say "Preview: $($Channels[$c]) set to $(Pct $v)% on screen only. Your GoXLR isn't touched." }
 }
@@ -3440,8 +3560,9 @@ function Paint-Mini {
         if ($u.mute) {
             $u.muteIcon.Text = [string][char]$(if ($f.muted) { 0xE74F } else { 0xE767 })
             $u.muteIcon.Foreground = Brush $(if ($f.muted) { '#FFFFFF' } else { $t.dim })
-            $u.mute.Background = Brush $(if ($f.muted) { '#FF453A' } else { '#1E' + $t.text.TrimStart('#') })
-            $u.mute.ToolTip = $(if ($f.muted) { 'Muted. Click to unmute.' } else { 'Click to mute this fader.' })
+            $scope = Get-MuteScope $f
+            $u.mute.Background = Brush $(if ($scope -eq 'All') { '#FF453A' } elseif ($scope -ne 'Off') { '#A35A00' } else { '#1E' + $t.text.TrimStart('#') })
+            $u.mute.ToolTip = $(if ($scope -eq 'All') { 'Muted to every output.' } elseif ($scope -eq 'Off') { "Click to mute $($MuteWords[$f.mute_fn])." } elseif ($scope -in @('Pending','Unknown')) { 'Mute unconfirmed.' } else { "Muted to $($MuteWords[$scope])." })
         }
         $u.track.Background = Brush (Mix-Hex $t.card $t.text 0.16)
         $u.cell.Background = Brush ('#12' + $t.text.TrimStart('#'))
@@ -3449,11 +3570,12 @@ function Paint-Mini {
         $u.fill.Width = 92 * $p / 100.0
         $u.fill.Opacity = $(if ($f.muted) { 0.35 } else { 1.0 })
     }
-    $m = Mic-Muted
-    # a mic icon: plain when your mic is on, a crossed-out mic on red when it is muted
-    $script:MiniMic.Content = [string][char]$(if ($m) { 0xEC54 } else { 0xE720 })
-    $script:MiniMic.ToolTip = $(if ($m) { 'Your mic is MUTED. Click to unmute it.' } else { 'Your mic is on. Click to mute it.' })
-    if ($m) { $script:MiniMic.Background = Brush '#FF453A' } else { $script:MiniMic.ClearValue($CtlBG) }
+    $scope = Get-MicScope
+    $script:MiniMic.Content = $(if (Mic-Muted) { [string][char]0xEC54 } elseif ($scope -eq 'Off') { [string][char]0xE720 } else { '!' })
+    $script:MiniMic.ToolTip = "$(Mute-Text $scope). Click toggles only the cough button."
+    if (Mic-Muted) { $script:MiniMic.Background = Brush '#FF453A' }
+    elseif ($scope -ne 'Off') { $script:MiniMic.Background = Brush '#A35A00' }
+    else { $script:MiniMic.ClearValue($CtlBG) }
 }
 
 $script:Overlay = $null

@@ -32,7 +32,7 @@
   - **Sampler:** the pads in banks A, B and C and how each one plays.
   - **Scenes:** save your whole mix under a name and bring it back with one click.
   - **Windows:** every program's own volume and mute, live level bars for each program and device, and a list of your playback and recording devices with which one is the default.
-- **Looks:** 26 of them, including one that follows [NerdyTeK Music](https://github.com/NerdyTeK/NerdyTeK-Music), one whose color slowly flows, and one that takes the color of your GoXLR's lights. The edge of the window turns red while your mic is muted.
+- **Looks:** 26 of them, including one that follows [NerdyTeK Music](https://github.com/NerdyTeK/NerdyTeK-Music), one whose color slowly flows, and one that takes the color of your GoXLR's lights. The edge of the window turns red while your mic is muted to everything, and amber when it is muted to only some outputs (for example stream only).
 - **Pairs with NerdyTeK Music:** run both and the small mixer bar sits right under the Music bar and moves with it, so the two look like one tool. Each app works fine alone.
 - **Help built in:** the **?** button shows what every button and icon does.
 
