@@ -16,7 +16,7 @@
 #   * Its hotkeys are OFF until you turn them on, and it tells you if another app already uses one.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.8.12'
+$Version = '0.8.13'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
 
@@ -1454,7 +1454,7 @@ foreach ($n in @('Root', 'Glow1', 'Glow2', 'HelpBtn', 'Logo', 'ModePill', 'ModeT
 $el.VersionText.Text = "v$Version"
 $IcoPath = Join-Path $Here 'Media\tek.ico'
 try {
-    $png0 = Join-Path $Here 'Media\tek_icon.png'; if (Test-Path $png0) { $Win.Icon = New-Object Windows.Media.Imaging.BitmapImage (New-Object Uri $png0) }
+    if (Test-Path -LiteralPath $IcoPath) { $Win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $IcoPath)) }   # (0.8.13) its own icon; the logo in the window stays TeK's
     $png = Join-Path $Here 'Media\tek_icon.png'; if (Test-Path $png) { $el.Logo.Source = New-Object Windows.Media.Imaging.BitmapImage (New-Object Uri $png) }
 } catch { Log "icon: $_" }
 
@@ -2373,7 +2373,8 @@ function Poll-MicLevel {
 }
 function Show-MicLevel([double]$lv) {
     if ($lv -lt 0 -or -not $script:Connected) { $script:MicLevelBar.Width = 0; return }
-    $script:MicLevelBar.Width = [Math]::Max(0, [Math]::Min(1, $lv)) * $script:MicLevelBar.Parent.ActualWidth
+    # (0.8.13) 0.0 and 1.0, not 0 and 1: with whole numbers PowerShell rounds, so the bar was only ever empty or full
+    $script:MicLevelBar.Width = [Math]::Max(0.0, [Math]::Min(1.0, $lv)) * $script:MicLevelBar.Parent.ActualWidth
 }
 
 # --- Effects page --------------------------------------------------------------------------------------

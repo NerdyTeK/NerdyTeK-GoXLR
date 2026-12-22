@@ -1,5 +1,11 @@
 # What's new
 
+## 2026-12-22: NerdyTeK GoXLR 0.8.13
+
+- **Fixed: the live mic level bar on the Mic page only ever showed empty or full.** It follows your voice now.
+- **A new icon of its own,** on the taskbar and by the clock.
+- Your settings are kept.
+
 ## 2026-12-21: NerdyTeK GoXLR 0.8.12
 
 - **Clearer mic mute:** the red edge and the "MIC MUTED" sign now mean your mic is muted to everything. A mute to only some outputs (for example stream only) shows amber, with a "!" on the small bar, so you can tell the two apart.
